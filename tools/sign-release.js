@@ -8,7 +8,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const REPO = 'mooxy3/xuqiongshu';
+const REPO = 'xiaoxiaomou/xuqiongshu';
 
 function sign({ file, tag, key, out = path.dirname(file), repo = REPO }) {
   if (!/^v\d+(\.\d+)*$/.test(String(tag || ''))) throw new Error('--tag 要像 v2.3.27');

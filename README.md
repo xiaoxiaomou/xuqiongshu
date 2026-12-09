@@ -13,7 +13,7 @@
 需要 [Node.js](https://nodejs.org) **22.13 或更高**（推荐 24）。不需要 `npm install`，也不需要数据库软件。
 
 ```bash
-git clone https://github.com/mooxy3/xuqiongshu.git
+git clone https://github.com/xiaoxiaomou/xuqiongshu.git
 cd xuqiongshu
 node start.js
 ```

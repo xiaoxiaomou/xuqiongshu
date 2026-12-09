@@ -1,6 +1,6 @@
 // 本子、图片、资料三页：打开、翻页、看大图、传资料（从 brain.js 拆出来）
-import { createBook } from '/assets/2.3.38-10bb87f7ec0c9fcb24ab/book.js';
-import { createFilesPage } from '/assets/2.3.38-10bb87f7ec0c9fcb24ab/files-page.js';
+import { createBook } from '/assets/2.3.38-57d9ea7e35f203c903f8/book.js';
+import { createFilesPage } from '/assets/2.3.38-57d9ea7e35f203c903f8/files-page.js';
 
 const $ = (id) => document.getElementById(id);
 

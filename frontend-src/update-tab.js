@@ -64,7 +64,7 @@ export function initUpdateTab() {
     }
     goBtn.hidden = !canOneClick;
     goBtn.textContent = canOneClick ? `更新到 v${r.latest}` : '更新';
-    const linkHref = r.page || 'https://github.com/mooxy3/xuqiongshu/releases';
+    const linkHref = r.page || 'https://github.com/xiaoxiaomou/xuqiongshu/releases';
     pageLink.href = linkHref;
     if (r.available && r.signed === false) {
       pageLink.textContent = `去 GitHub 下载 v${r.latest}`;
@@ -88,7 +88,7 @@ export function initUpdateTab() {
     status.textContent = '正在问 GitHub……';
     try { show(force ? await hub('/hub/update/check', {}) : await hub('/hub/update')); } catch (err) {
       status.textContent = `查不到新版本：${err.message}`;
-      pageLink.href = 'https://github.com/mooxy3/xuqiongshu/releases';
+      pageLink.href = 'https://github.com/xiaoxiaomou/xuqiongshu/releases';
       pageLink.textContent = '去 GitHub 查看';
       pageLink.hidden = false;
     } finally { checkBtn.disabled = false; }

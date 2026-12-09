@@ -120,7 +120,7 @@ test('downloadUrl() 校验官方仓库附件路径并支持 GITHUB_MIRROR；prox
   assert.throws(() => downloadUrl('https://evil.example/foo.tar.gz', 'https://mirror.example/'), /附件地址不对/);
   assert.throws(() => downloadUrl('https://github.com/other/repo/releases/download/v1.0.0/a.tar.gz', ''), /附件地址不对/);
 
-  const target = new URL('https://api.github.com/repos/mooxy3/xuqiongshu/releases');
+  const target = new URL('https://api.github.com/repos/xiaoxiaomou/xuqiongshu/releases');
   assert.equal(proxyFor(target, { HTTPS_PROXY: 'http://127.0.0.1:7890' })?.href, 'http://127.0.0.1:7890/');
   assert.equal(proxyFor(target, { HTTPS_PROXY: 'http://127.0.0.1:7890', NO_PROXY: 'github.com' }), null);
 });

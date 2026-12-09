@@ -1,7 +1,7 @@
 // 本机版的“在线更新”：到 GitHub 上看有没有新版本，有就下载那一版的源码包，换掉程序文件，然后重启。
 //   - 只换程序：data/（它的记忆、聊天、设置）、.git/、setup.js 装的模型和依赖都不碰
 //   - 换掉的旧文件先备份到 data/update/backup-<旧版本>/，出了问题可以拷回去
-//   - 只从固定的仓库 mooxy3/xuqiongshu 下载，走 https；不需要登录，也不需要密钥
+//   - 只从固定的仓库 xiaoxiaomou/xuqiongshu 下载，走 https；不需要登录，也不需要密钥
 //   - 包要过两道校验，不过就一个文件都不换：发布清单（update-manifest.json）的 Ed25519 签名对得上内置的公钥，
 //     下载的源码包的 sha256 和清单里写的一样。没有签名的版本不能在线更新（到 GitHub 上手动下载）
 // 发新版的约定：GitHub 上发一个 Release，标签是 v<package.json 里的版本号>，说明写在 Release 正文里；
@@ -15,7 +15,7 @@ const crypto = require('node:crypto');
 const http = require('node:http');
 const https = require('node:https');
 
-const REPO = 'mooxy3/xuqiongshu';
+const REPO = 'xiaoxiaomou/xuqiongshu';
 const UA = 'xuqiongshu-updater';
 // 发布签名的公钥（Ed25519，SPKI DER 的十六进制）。私钥只在发版的人手里，不在任何仓库里
 const UPDATE_PUBLIC_KEY = crypto.createPublicKey({ key: Buffer.from('302a300506032b65700321009bb01cd0199d4c44a60db84a6f3dd43dc7df501e5342a61be484827614245c7b', 'hex'), format: 'der', type: 'spki' }).export({ type: 'spki', format: 'pem' });
