@@ -8,6 +8,7 @@ const PRESETS = [
   ['通义千问', 'openai', 'https://dashscope.aliyuncs.com/compatible-mode/v1'],
   ['Kimi', 'openai', 'https://api.moonshot.cn/v1'],
   ['智谱 GLM', 'openai', 'https://open.bigmodel.cn/api/paas/v4'],
+  ['天翼星辰 TeleAI', 'openai', 'https://api-maas.teleai.com.cn/v1', 'TeleChat3-438B-A24B'],
   ['Gemini', 'openai', 'https://generativelanguage.googleapis.com/v1beta/openai'],
   ['OpenRouter', 'openai', 'https://openrouter.ai/api/v1'],
   ['Ollama（本地）', 'openai', 'http://localhost:11434/v1'],
@@ -16,6 +17,7 @@ const PRESETS = [
 const KNOWN_MODELS = {
   // DeepSeek 2026-07-24 起停用了 deepseek-chat / deepseek-reasoner；现在是 Flash（日常）和 V4 Pro（更强）
   'https://api.deepseek.com/v1': ['deepseek-flash', 'deepseek-v4-pro'],
+  'https://api-maas.teleai.com.cn/v1': ['TeleChat3-438B-A24B', 'Xing4.1-Preview', 'Xing4.0-29B-A4B', 'Xing4.0-29B-Intent'],
   'https://api.anthropic.com': ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5'],
 };
 const CUSTOM = 1;
