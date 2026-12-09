@@ -237,5 +237,34 @@ export function setupPrefsPanels({ api, el, prefsFills }) {
     };
   }
 
-  prefsFills.push(fillSkills, fillWorld, fillPrompt, fillTireless);
+  // 编程后端：选后端、绑项目目录
+  async function fillCoding() {
+    try {
+      const c = await api('/api/coding');
+      $('codingBackends').replaceChildren(...c.backends.map((b) => {
+        const btn = el('button', b.name, b.id === c.backend ? 'switch on' : 'switch');
+        btn.type = 'button';
+        btn.setAttribute('role', 'switch');
+        btn.setAttribute('aria-checked', String(b.id === c.backend));
+        btn.title = b.id;
+        btn.onclick = async () => {
+          btn.disabled = true;
+          try { await api('/api/coding/backend', { id: b.id }); } catch (err) { alert(err.message); btn.disabled = false; }
+        };
+        return btn;
+      }));
+      $('codingDir').value = c.projectsDir || '';
+      $('codingStatus').textContent = c.projectsDir ? `项目目录：${c.projectsDir}` : '还没绑项目目录';
+    } catch { $('codingStatus').textContent = '读不到编程后端配置'; }
+  }
+  $('codingDirSave').onclick = async () => {
+    const dir = $('codingDir').value.trim();
+    if (!dir) { alert('先填目录'); return; }
+    try { await api('/api/coding/dir', { dir }); fillCoding(); } catch (err) { alert(err.message); }
+  };
+  $('codingDirClear').onclick = async () => {
+    try { await api('/api/coding/dir', { dir: '' }); fillCoding(); } catch (err) { alert(err.message); }
+  };
+
+  prefsFills.push(fillSkills, fillWorld, fillPrompt, fillTireless, fillCoding);
 }

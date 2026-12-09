@@ -22,6 +22,7 @@ const SKILLS = [
   { id: 'practice', name: '刻意练习', desc: '自己挑想记牢的事来练', tools: ['practice'] },
   { id: 'foresee', name: '预料自己', desc: '对自己下判断，到时间对一遍', tools: ['foresee'] },
   { id: 'reachOut', name: '主动找你说话', desc: '没人说话时主动发一句', tools: ['say'] },
+  { id: 'coding', name: '编程', desc: '把写清楚的任务派给本机的编码后端（设置里选 Claude Code / pi / Codex）去读代码、改文件、跑测试', tools: ['coding'] },
 ];
 
 let off = new Set(); // 关掉的 skill id

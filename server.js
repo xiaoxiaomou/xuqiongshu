@@ -11,12 +11,13 @@ const { readJson, sendStatic } = require('./src/http-io');
 const { readAssetUrls } = require('./src/asset-urls');
 const { Memory, RULES: MEMORY_RULES } = require('./src/memory');
 const { structuredJSON } = require('./src/export');
-const { runTurn, runErrand, splitReply, setSelfcode, setEmbedder, setFiles, setMade, setSchedule, setTianqiong, TOOLS } = require('./src/agent');
+const { runTurn, runErrand, splitReply, setSelfcode, setEmbedder, setFiles, setMade, setSchedule, setTianqiong, setCoding, TOOLS } = require('./src/agent');
 const { createMade } = require('./src/made');
 const { createSchedule } = require('./src/schedule');
 const { createTianqiong } = require('./src/tianqiong');
 const { createFiles } = require('./src/files');
 const { createSelfcode, nodeTests } = require('./src/selfcode');
+const { createCoding } = require('./src/coding');
 const { createEmbedder } = require('./src/embed');
 const { createWorld } = require('./src/inworld');
 const { complete, listModels, onUsage, setWorld } = require('./src/llm');
@@ -91,7 +92,9 @@ const voicepack = createVoicepack({ root: process.env.MEMORY_VOICES_ROOT || DATA
 sound.setPack(voicepack);
 voicepack.loadEdge(); // 先把 Edge 的声音列好，它挑的时候才认得
 const selfcode = createSelfcode({ root: __dirname, data: DATA, runTests: nodeTests(__dirname), initialProposals: load(FILES.proposals, []), saveProposals: (value) => store(FILES.proposals, value) });
+const coding = createCoding({ root: __dirname, data: DATA, onEvent: broadcast });
 setSelfcode(selfcode);
+setCoding(coding);
 // 用户所在的时区：浏览器打开时告诉过的，按那边的钟算几点、今天昨天；没告诉过用服务器的
 const zone = require('./src/zone');
 zone.setZone(load(FILES.zone, {}).name);
@@ -962,6 +965,38 @@ const routes = {
     commit();
     broadcast({ type: 'sound', sound: chosen });
     return chosen;
+  },
+  // 编程后端：设置里选 claude/pi/codex，绑项目目录；任务走提案制，用户点同意才派给后端跑
+  'GET /api/coding': () => ({ backend: coding.backend, projectsDir: coding.projectsDir, backends: coding.available(), proposals: coding.list().slice(-10) }),
+  async 'POST /api/coding/backend'(body) {
+    const r = coding.setBackend(String(body.id || ''));
+    memory.record('changed', `编程后端换成了 ${r.backend}`);
+    commit();
+    broadcast({ type: 'coding-config', ...r });
+    return r;
+  },
+  async 'POST /api/coding/dir'(body) {
+    const r = coding.setDir(String(body.dir || ''));
+    memory.record('changed', `编程项目目录绑成了 ${r.projectsDir || '（清空，改用环境变量）'}`);
+    commit();
+    broadcast({ type: 'coding-config', ...r });
+    return r;
+  },
+  async 'POST /api/coding/approve'(body) {
+    const id = String(body.id || '');
+    if (running) throw Object.assign(new Error('它正在说话，等这一轮说完再批'), { status: 409 });
+    const p = await coding.approve(id);
+    memory.record('did', `编程任务用户同意了，派给${p.backend}跑完：${String(p.result || '').slice(0, 150)}`);
+    commit();
+    broadcast({ type: 'coding-proposal', proposal: { ...p, done: true } });
+    return p;
+  },
+  'POST /api/coding/reject'(body) {
+    const p = coding.reject(String(body.id || ''));
+    memory.record('did', `编程任务用户没同意，没派出去（${String(p.task || '').slice(0, 60)}…）`);
+    commit();
+    broadcast({ type: 'coding-proposal', proposal: p });
+    return p;
   },
   'GET /api/proposals': () => selfcode.list('pending').concat(selfcode.list('testing')),
   async 'POST /api/proposals/decide'(body) {

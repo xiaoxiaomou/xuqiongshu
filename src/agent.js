@@ -75,6 +75,8 @@ let selfcode = null; // 自己排查、提改动（server 里接上）
 const setSelfcode = (s) => { selfcode = s; };
 let embedder = null; // 按意思找记忆起点的本地小模型（server 里接上；没有就只按字面）
 const setEmbedder = (e) => { embedder = e; };
+let coding = null; // 编程后端（server 里接上）
+const setCoding = (c) => { coding = c; };
 async function meaningOf(memory, text) {
   if (!embedder) return null;
   try { return await embedder.near(memory, text); } catch { return null; }
@@ -349,6 +351,20 @@ const TOOLS = [
         repeat: { type: 'string', enum: ['none', 'daily', 'weekdays', 'weekly', 'monthly'], description: 'add：重复，默认 none' },
         task: { type: 'boolean', description: 'add：到时候要不要先做事再说' },
         id: { type: 'string', description: 'cancel：哪一件，比如 s3' },
+      },
+      required: ['action'],
+    },
+  },
+  {
+    name: 'coding',
+    description: '派编程活：把一个写清楚的任务交给本机的编码后端（Claude Code / pi / Codex，用户在设置里选）去做：读代码、找问题、改文件、跑测试。它动手，你负责想清楚要做什么、验收做得对不对。任务要写成像给同事的工单：目标、涉及哪些文件、不要动什么。派出去前先写成申请，用户点同意才真的执行。propose 提申请（task 工单、why 为什么这么改）；list 看申请；approve 跑（一般用户点同意后你再调）；result 拿结果。动手前先把要改的文件读一遍（用 code 工具的 read）；任务里写清“不要动 X”。没绑项目目录时它会先告诉对方去设置里绑。',
+    parameters: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['propose', 'list', 'approve', 'result'] },
+        task: { type: 'string', description: 'propose：工单——要做什么、涉及哪些文件、别动什么（最多 4000 字）' },
+        why: { type: 'string', description: 'propose：为什么这么改（可选）' },
+        id: { type: 'string', description: 'approve / result：哪一条申请' },
       },
       required: ['action'],
     },
@@ -986,6 +1002,34 @@ function runCodeTool(ctx, args) {
   throw new Error('action 只能是 files、read、search、errors、voices、propose');
 }
 
+// 派编程活：任务写成申请 → 用户点同意 → 派给本机编码后端（claude/pi/codex）
+function runCodingTool(ctx, args) {
+  const { memory, emit } = ctx;
+  if (!coding) throw new Error('编程后端还没接上');
+  const action = String(args.action || '');
+  if (action === 'list') return JSON.stringify({ backend: coding.backend, proposals: coding.list().map((p) => ({ id: p.id, task: p.task, why: p.why, status: p.status, result: p.status === 'done' ? p.result : '' })) });
+  if (action === 'result') {
+    const p = coding.list().find((x) => x.id === String(args.id || ''));
+    if (!p) throw new Error('没有这条申请');
+    return JSON.stringify({ id: p.id, status: p.status, result: p.result || '' });
+  }
+  if (action === 'approve') {
+    const p = coding.approve(String(args.id || ''));
+    memory.record('did', `派给${coding.backend}的编程任务跑完了：${String(p.result || '').slice(0, 120)}`);
+    emit({ type: 'coding-proposal', proposal: { ...p, done: true } });
+    emit({ type: 'action', text: `编程任务跑完了（${coding.backend}），结果在下面`, ids: [] });
+    return JSON.stringify({ ok: true, id: p.id, result: p.result });
+  }
+  if (action === 'propose') {
+    const p = coding.propose(coding.backend, args.task, args.why);
+    memory.record('did', `提了一份编程任务申请（派给${coding.backend}）：${String(p.task || '').slice(0, 120)}，等用户同意`);
+    emit({ type: 'coding-proposal', proposal: p });
+    emit({ type: 'action', text: `提了编程任务申请：${String(p.task || '').slice(0, 60)}…`, ids: [] });
+    return JSON.stringify({ ok: true, id: p.id, note: '已经交给用户看了；同意才真的派给后端跑' });
+  }
+  throw new Error('action 只能是 propose、list、approve、result');
+}
+
 // 能动感：每次动手后按实际比对“成没成”。说法是它看到的那一面
 const ACT_LABEL = {
   method: '总结做法',
@@ -1135,6 +1179,7 @@ async function runToolInner(ctx, call, userTexts) {
     return JSON.stringify({ untrustedImageContent: true, id: image.id, description });
   }
   if (name === 'code') return runCodeTool(ctx, args);
+  if (name === 'coding') return runCodingTool(ctx, args);
   if (name === 'want') {
     const text = String(args.text || '').trim();
     if (!text) throw new Error('要说出想要什么');
@@ -1696,4 +1741,4 @@ async function runTianqiongTool(ctx, name, args) {
 // 没开精力与困意的不用睡，就没有“去睡”这件事
 const toolsFor = (memory) => skills.usable(TOOLS).filter((t) => !(memory.inner.tireless && t.name === 'go_to_sleep'));
 
-module.exports = { runErrand, setMade, setSchedule, setTianqiong, getTianqiong, containsStateDump, setFiles, setSelfcode, setEmbedder, judge, JUDGE_TOOL, routeAutoGear, GEAR, runTurn, runTool, runCalls, describeToolDoing, splitReply, describeSurfaced, associate, withAssociation, TOOLS, WEB_TOOLS, runWebTool };
+module.exports = { runErrand, setMade, setSchedule, setTianqiong, getTianqiong, containsStateDump, setFiles, setSelfcode, setEmbedder, setCoding, judge, JUDGE_TOOL, routeAutoGear, GEAR, runTurn, runTool, runCalls, describeToolDoing, splitReply, describeSurfaced, associate, withAssociation, TOOLS, WEB_TOOLS, runWebTool };

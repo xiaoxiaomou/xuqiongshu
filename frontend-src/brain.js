@@ -2162,6 +2162,68 @@ function finishProposal(p) {
   for (const b of card.querySelectorAll('.proposal-actions button')) b.remove();
   markProposal(p.id, p.status === 'applied' ? `已改上：${p.result}${p.restart ? '（重启后生效）' : '（刷新页面生效）'}` : p.status === 'rejected' ? '没同意' : `没改上：${p.result}`);
 }
+/** 编程任务申请：它把工单写成申请，用户点同意才派给编码后端跑 */
+function showCodingProposal(p) {
+  if (document.getElementById(`cc-${p.id}`)) return;
+  const { row: card, body } = msgRow('assistant', undefined, 'proposal');
+  card.id = `cc-${p.id}`;
+  body.append(el('span', '它想派编程活', 'msg-tag'));
+  if (p.why) body.append(el('p', p.why, 'proposal-why'));
+  body.append(el('p', p.task, 'coding-task'));
+  const row = el('div', undefined, 'proposal-actions');
+  const status = el('span', '', 'proposal-status');
+  const decide = async (approve) => {
+    row.querySelectorAll('button').forEach((b) => { b.disabled = true; });
+    status.textContent = approve ? '正在派给后端跑…' : '';
+    try {
+      const done = approve ? await api('/api/coding/approve', { id: p.id }) : await api('/api/coding/reject', { id: p.id });
+      finishCodingProposal(done);
+    } catch (err) {
+      status.textContent = err.message;
+      row.querySelectorAll('button').forEach((b) => { b.disabled = false; });
+    }
+  };
+  const yes = el('button', p.status === 'running' ? '在跑…' : '同意并派出去');
+  const no = el('button', '不要', 'qbtn');
+  yes.type = no.type = 'button';
+  if (p.status === 'running') yes.disabled = true;
+  yes.onclick = () => decide(true);
+  no.onclick = () => decide(false);
+  row.append(yes, no, status);
+  body.append(row);
+  addLine(card);
+}
+function finishCodingProposal(p) {
+  const card = document.getElementById(`cc-${p.id}`);
+  if (!card) return;
+  for (const b of card.querySelectorAll('.proposal-actions button')) b.remove();
+  const s = card.querySelector('.proposal-status');
+  if (s) s.textContent = p.status === 'done' ? `跑完了（${p.backend}）：${String(p.result || '').slice(0, 200)}` : '没同意';
+  if (p.status === 'done' && p.result) {
+    const pre = el('pre', p.result.slice(0, 6000), 'coding-result');
+    card.querySelector('.proposal-actions').append(pre);
+  }
+}
+/** 设置 → 编程后端：选后端、绑目录 */
+async function fillCoding() {
+  try {
+    const c = await api('/api/coding');
+    $('codingBackends').replaceChildren(...c.backends.map((b) => {
+      const btn = el('button', b.name, b.id === c.backend ? 'switch on' : 'switch');
+      btn.type = 'button';
+      btn.setAttribute('role', 'switch');
+      btn.setAttribute('aria-checked', String(b.id === c.backend));
+      btn.title = b.id;
+      btn.onclick = async () => {
+        btn.disabled = true;
+        try { await api('/api/coding/backend', { id: b.id }); } catch (err) { alert(err.message); btn.disabled = false; }
+      };
+      return btn;
+    }));
+    $('codingDir').value = c.projectsDir || '';
+    $('codingStatus').textContent = c.projectsDir ? `项目目录：${c.projectsDir}` : '还没绑项目目录';
+  } catch { $('codingStatus').textContent = '读不到编程后端配置'; }
+}
 /** 服务重启后，连上了就刷新页面。 */
 function reloadWhenBack(tries = 0) {
   setTimeout(async () => {
@@ -2303,6 +2365,8 @@ function connect() {
     if (e.type === 'proposal') showProposal(e.proposal);
     if (e.type === 'proposal-testing') markProposal(e.id, '正在跑测试…');
     if (e.type === 'proposal-done') finishProposal(e.proposal);
+    if (e.type === 'coding-proposal') showCodingProposal(e.proposal);
+    if (e.type === 'coding-config') fillCoding();
     if (e.type === 'restarting') { addMessage('error', '它的代码改好了，正在重启，几秒后自动刷新'); reloadWhenBack(); }
     if (e.type === 'sleep') {
       setSleeping(e.state === 'start');

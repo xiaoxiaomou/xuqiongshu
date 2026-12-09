@@ -470,6 +470,24 @@
       <div class="pref-card" id="skillList"><p class="hint skill-empty">读取中…</p></div>
       <p class="hint group-foot">关掉的事它这阵子做不了，它自己也知道。想、感受、回想、记住、睡觉这些是它心里的事，关不掉</p>
     </section>
+    <section class="pref-group" aria-labelledby="gCoding">
+      <h3 id="gCoding">编程后端</h3>
+      <div class="pref-card">
+        <div class="pref">
+          <div class="pref-text"><b>后端</b><p class="hint">派编程活时交给哪个编码 CLI 去做；要在本机装了对应命令行</p></div>
+          <div class="pref-actions" id="codingBackends"></div>
+        </div>
+        <div class="pref">
+          <div class="pref-text"><b>项目目录</b><p class="hint">编程任务只在绑定的目录里跑；留空则用环境变量 XQS_PROJECTS_DIR</p></div>
+          <div class="pref-actions">
+            <input id="codingDir" type="text" placeholder="G:\project\xuqiongshu" style="flex:1">
+            <button type="button" id="codingDirSave" class="qbtn">绑定</button>
+            <button type="button" id="codingDirClear" class="qbtn">清空</button>
+          </div>
+        </div>
+        <p class="hint" id="codingStatus">读取中…</p>
+      </div>
+    </section>
   </div>
   <div class="prefs-page" role="tabpanel" id="page-world" aria-labelledby="tab-world" hidden>
     <section class="pref-group" aria-labelledby="gWorld">
