@@ -966,6 +966,16 @@ const routes = {
     broadcast({ type: 'sound', sound: chosen });
     return chosen;
   },
+  // 聊天框切到「编程」时发的消息：直接当工单提给编程后端（提案制，用户点同意才跑）
+  async 'POST /api/coding/task'(body) {
+    const task = String(body.message || '').trim();
+    if (!task) throw Object.assign(new Error('任务不能为空'), { status: 400 });
+    if (coding.projectsDir === '' && !process.env.XQS_PROJECTS_DIR) throw Object.assign(new Error('还没绑项目目录：在设置 → 编程里填'), { status: 400 });
+    const p = coding.propose(coding.backend, task, '对方在聊天框切到编程模式直接发的');
+    memory.record('did', `提了编程任务（派给${coding.backend}）：${task.slice(0, 100)}，等用户同意`);
+    commit();
+    return p;
+  },
   // 编程后端：设置里选 claude/pi/codex，绑项目目录；任务走提案制，用户点同意才派给后端跑
   'GET /api/coding': () => ({ backend: coding.backend, projectsDir: coding.projectsDir, backends: coding.available(), proposals: coding.list().slice(-10) }),
   async 'POST /api/coding/backend'(body) {

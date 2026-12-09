@@ -629,6 +629,17 @@ function setSleeping(value) {
 // 它现在是什么状态，一眼能看到
 // 工作模式：要它整理资料、写文档时才打开（按钮在输入栏）
 let working = false;
+// 聊天框模式：chat（跟它说话）/ coding（直接当编程工单发出去）
+let sendMode = 'chat';
+function setSendMode(mode) {
+  sendMode = mode;
+  const chat = mode === 'chat';
+  $('modeChat').classList.toggle('on', chat);
+  $('modeCoding').classList.toggle('on', !chat);
+  $('modeChat').setAttribute('aria-selected', String(chat));
+  $('modeCoding').setAttribute('aria-selected', String(!chat));
+  $('input').placeholder = chat ? '和它说点什么…' : '写清要做什么：目标、涉及哪些文件、别动什么…';
+}
 const WORK_HINT = '说说要整理什么、写什么，可以附上文件…';
 let busyAlone = false;
 function renderState() {
@@ -2579,15 +2590,12 @@ async function sendNow(extra = {}) {
   const inCallMsg = extra.call === true;
   hush = false;
   const message = inCallMsg ? String(extra.message || '').trim() : $('input').value.trim();
+  // 编程模式：输入框直接当工单，发出去就提给编程后端（提案制，同意才跑）
+  const codingSend = !inCallMsg && sendMode === 'coding';
   if (!inCallMsg && pendingDocs.some((d) => d.loading)) { addMessage('error', '文件还在读取，等一下再发'); return; }
-  const images = inCallMsg ? [] : pending.splice(0);
-  const docs = inCallMsg ? [] : pendingDocs.splice(0).map(({ id, name }) => ({ id, name }));
+  const images = inCallMsg || codingSend ? [] : pending.splice(0);
+  const docs = inCallMsg || codingSend ? [] : pendingDocs.splice(0).map(({ id, name }) => ({ id, name }));
   if (!message && !images.length && !docs.length) return;
-  if (!config.ready) {
-    pending.push(...images); pendingDocs.push(...docs); openApiTab();
-    if (inCallMsg) throw new Error('先填好 API 设置才能通话');
-    return;
-  }
   if (!inCallMsg) $('input').value = '';
   sfx('send');
   fitInput();
@@ -2598,6 +2606,18 @@ async function sendNow(extra = {}) {
   const mine = message || docs.length ? addMessage('user', message, { at: Date.now(), quote, files: docs }) : null;
   const item = { nodes: [shown, mine].filter(Boolean), message, images, files: docs, quote, inflight: true };
   offerRecall(item);
+  if (codingSend) { // 直派：不等它想，直接提工单，页面立刻出现同意卡片
+    try {
+      const p = await api('/api/coding/task', { message });
+      addMessage('assistant', `编程工单已提出（派给 ${p.backend}）：${p.task.slice(0, 120)}${p.task.length > 120 ? '…' : ''}，点上面的同意卡片派出去`, { at: Date.now() });
+      setBusy(false);
+      return;
+    } catch (err) {
+      addMessage('error', err.message);
+      setBusy(false);
+      return;
+    }
+  }
   setBusy(true);
   historyReqSeq++;
   const sentAt = Date.now();
@@ -2629,6 +2649,8 @@ async function sendNow(extra = {}) {
   }
 }
 $('composer').onsubmit = (event) => { event.preventDefault(); sendNow(); };
+$('modeChat').onclick = () => setSendMode('chat');
+$('modeCoding').onclick = () => setSendMode('coding');
 function fitInput() {
   const input = $('input');
   input.style.height = 'auto';

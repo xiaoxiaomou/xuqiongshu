@@ -122,6 +122,10 @@
           <input id="docFile" type="file" accept=".txt,.md,.markdown,.pdf,.docx,.csv,.tsv,.json,.xlsx,.pptx,text/plain,text/markdown,text/csv,application/json,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.presentationml.presentation" multiple hidden>
           <div id="quoting" hidden><span></span><button type="button" id="unquote" title="不引用了" aria-label="取消引用">×</button></div>
           <div id="inputBox"><span class="prompt" aria-hidden="true">&gt;</span><textarea id="input" rows="1" placeholder="和它说点什么…" aria-label="发消息"></textarea></div>
+          <div id="modeSwitch" class="mode-switch" role="tablist" aria-label="发送模式">
+            <button type="button" id="modeChat" class="mode-btn on" role="tab" aria-selected="true">聊天</button>
+            <button type="button" id="modeCoding" class="mode-btn" role="tab" aria-selected="false">编程</button>
+          </div>
           <div class="row">
             <button type="button" id="more" class="qbtn compact-only" aria-label="图片、文件" aria-expanded="false" aria-controls="toolRow">＋ <b>附件</b></button>
             <div id="toolRow">

@@ -1,14 +1,14 @@
-import { initApiSettings, openApiTab } from '/assets/2.3.38-c091c5893df48a6c5794/api-settings.js';
-import { createFace } from '/assets/2.3.38-c091c5893df48a6c5794/face.js';
-import { sfx, sfxOn, setSfx } from '/assets/2.3.38-c091c5893df48a6c5794/sfx.js';
-import { createHud } from '/assets/2.3.38-c091c5893df48a6c5794/hud.js';
-import { setupMic } from '/assets/2.3.38-c091c5893df48a6c5794/mic.js';
-import { setupCall } from '/assets/2.3.38-c091c5893df48a6c5794/call.js';
-import { docCard } from '/assets/2.3.38-c091c5893df48a6c5794/doc.js';
-import { madeCard } from '/assets/2.3.38-c091c5893df48a6c5794/files-page.js';
-import { setupPages } from '/assets/2.3.38-c091c5893df48a6c5794/pages.js';
-import { setupPrefsPanels } from '/assets/2.3.38-c091c5893df48a6c5794/prefs-panels.js';
-import { setupSessions } from '/assets/2.3.38-c091c5893df48a6c5794/sessions.js';
+import { initApiSettings, openApiTab } from '/assets/2.3.38-47aae8ed10d43bbe88a2/api-settings.js';
+import { createFace } from '/assets/2.3.38-47aae8ed10d43bbe88a2/face.js';
+import { sfx, sfxOn, setSfx } from '/assets/2.3.38-47aae8ed10d43bbe88a2/sfx.js';
+import { createHud } from '/assets/2.3.38-47aae8ed10d43bbe88a2/hud.js';
+import { setupMic } from '/assets/2.3.38-47aae8ed10d43bbe88a2/mic.js';
+import { setupCall } from '/assets/2.3.38-47aae8ed10d43bbe88a2/call.js';
+import { docCard } from '/assets/2.3.38-47aae8ed10d43bbe88a2/doc.js';
+import { madeCard } from '/assets/2.3.38-47aae8ed10d43bbe88a2/files-page.js';
+import { setupPages } from '/assets/2.3.38-47aae8ed10d43bbe88a2/pages.js';
+import { setupPrefsPanels } from '/assets/2.3.38-47aae8ed10d43bbe88a2/prefs-panels.js';
+import { setupSessions } from '/assets/2.3.38-47aae8ed10d43bbe88a2/sessions.js';
 
 // 低性能模式：界面和功能一样，只是不画 3D 脑图——不下载 three.js、不开 WebGL、不跑布局和外皮的后台线程。
 // 画图用的东西换成一个什么都不做的替身，原来的代码照常调用，只是全都落空
@@ -21,9 +21,9 @@ const inert = new Proxy(function inert() {}, {
 });
 const load = (url) => (PERF ? Promise.resolve(inert) : import(url));
 const [THREE, { OrbitControls }, { EffectComposer }, { RenderPass }, { UnrealBloomPass }, { OutputPass }, neuron] = await Promise.all([
-  load('/assets/2.3.38-c091c5893df48a6c5794/vendor/three.module.js'), load('/assets/2.3.38-c091c5893df48a6c5794/vendor/OrbitControls.js'), load('/assets/2.3.38-c091c5893df48a6c5794/vendor/jsm/postprocessing/EffectComposer.js'),
-  load('/assets/2.3.38-c091c5893df48a6c5794/vendor/jsm/postprocessing/RenderPass.js'), load('/assets/2.3.38-c091c5893df48a6c5794/vendor/jsm/postprocessing/UnrealBloomPass.js'), load('/assets/2.3.38-c091c5893df48a6c5794/vendor/jsm/postprocessing/OutputPass.js'),
-  load('/assets/2.3.38-c091c5893df48a6c5794/neuron.js'),
+  load('/assets/2.3.38-47aae8ed10d43bbe88a2/vendor/three.module.js'), load('/assets/2.3.38-47aae8ed10d43bbe88a2/vendor/OrbitControls.js'), load('/assets/2.3.38-47aae8ed10d43bbe88a2/vendor/jsm/postprocessing/EffectComposer.js'),
+  load('/assets/2.3.38-47aae8ed10d43bbe88a2/vendor/jsm/postprocessing/RenderPass.js'), load('/assets/2.3.38-47aae8ed10d43bbe88a2/vendor/jsm/postprocessing/UnrealBloomPass.js'), load('/assets/2.3.38-47aae8ed10d43bbe88a2/vendor/jsm/postprocessing/OutputPass.js'),
+  load('/assets/2.3.38-47aae8ed10d43bbe88a2/neuron.js'),
 ]);
 const { shared, makeGlow, growDendrites, shapeSoma, makeSkin, setSolid, SKIN_SOMA, makeAxonBatch, makeSomaBatch, makeHaloBatch, makeDendriteBatch, axonShapeFor, axonPoint } = neuron;
 if (PERF) document.body.classList.add('chat-only');
@@ -629,6 +629,17 @@ function setSleeping(value) {
 // 它现在是什么状态，一眼能看到
 // 工作模式：要它整理资料、写文档时才打开（按钮在输入栏）
 let working = false;
+// 聊天框模式：chat（跟它说话）/ coding（直接当编程工单发出去）
+let sendMode = 'chat';
+function setSendMode(mode) {
+  sendMode = mode;
+  const chat = mode === 'chat';
+  $('modeChat').classList.toggle('on', chat);
+  $('modeCoding').classList.toggle('on', !chat);
+  $('modeChat').setAttribute('aria-selected', String(chat));
+  $('modeCoding').setAttribute('aria-selected', String(!chat));
+  $('input').placeholder = chat ? '和它说点什么…' : '写清要做什么：目标、涉及哪些文件、别动什么…';
+}
 const WORK_HINT = '说说要整理什么、写什么，可以附上文件…';
 let busyAlone = false;
 function renderState() {
@@ -1069,7 +1080,7 @@ function applyGraphLite(next) {
 const delta = new THREE.Vector3();
 
 // 布局在后台线程里算（layout-worker.js）：画面每帧照常画，算好一步就把新位置拿回来
-const layoutWorker = PERF ? { postMessage() {} } : new Worker('/assets/2.3.38-c091c5893df48a6c5794/layout-worker.js');
+const layoutWorker = PERF ? { postMessage() {} } : new Worker('/assets/2.3.38-47aae8ed10d43bbe88a2/layout-worker.js');
 let layoutOrder = []; // 交给后台的神经元，按这个顺序对应数组
 let layoutVersion = 0;
 let layoutBusy = false;
@@ -1408,7 +1419,7 @@ window.addEventListener('keydown', (e) => {
 // ---------- 近看时：胞体和树突融成一整张皮，越近越细；远了换回便宜的样子 ----------
 // 外皮在后台线程里算（skin-worker.js），一次算一个；同时最多留 SKIN.max 个，最近的优先。
 const SKIN = { nearPx: 24, farPx: 18, finePx: 160, coarse: 0.04, fine: 0.022, max: 32 };
-const skinWorker = PERF ? { postMessage() {} } : new Worker('/assets/2.3.38-c091c5893df48a6c5794/skin-worker.js');
+const skinWorker = PERF ? { postMessage() {} } : new Worker('/assets/2.3.38-47aae8ed10d43bbe88a2/skin-worker.js');
 let skinBusy = null;
 skinWorker.onmessage = (e) => {
   const job = skinBusy;
@@ -2579,15 +2590,12 @@ async function sendNow(extra = {}) {
   const inCallMsg = extra.call === true;
   hush = false;
   const message = inCallMsg ? String(extra.message || '').trim() : $('input').value.trim();
+  // 编程模式：输入框直接当工单，发出去就提给编程后端（提案制，同意才跑）
+  const codingSend = !inCallMsg && sendMode === 'coding';
   if (!inCallMsg && pendingDocs.some((d) => d.loading)) { addMessage('error', '文件还在读取，等一下再发'); return; }
-  const images = inCallMsg ? [] : pending.splice(0);
-  const docs = inCallMsg ? [] : pendingDocs.splice(0).map(({ id, name }) => ({ id, name }));
+  const images = inCallMsg || codingSend ? [] : pending.splice(0);
+  const docs = inCallMsg || codingSend ? [] : pendingDocs.splice(0).map(({ id, name }) => ({ id, name }));
   if (!message && !images.length && !docs.length) return;
-  if (!config.ready) {
-    pending.push(...images); pendingDocs.push(...docs); openApiTab();
-    if (inCallMsg) throw new Error('先填好 API 设置才能通话');
-    return;
-  }
   if (!inCallMsg) $('input').value = '';
   sfx('send');
   fitInput();
@@ -2598,6 +2606,18 @@ async function sendNow(extra = {}) {
   const mine = message || docs.length ? addMessage('user', message, { at: Date.now(), quote, files: docs }) : null;
   const item = { nodes: [shown, mine].filter(Boolean), message, images, files: docs, quote, inflight: true };
   offerRecall(item);
+  if (codingSend) { // 直派：不等它想，直接提工单，页面立刻出现同意卡片
+    try {
+      const p = await api('/api/coding/task', { message });
+      addMessage('assistant', `编程工单已提出（派给 ${p.backend}）：${p.task.slice(0, 120)}${p.task.length > 120 ? '…' : ''}，点上面的同意卡片派出去`, { at: Date.now() });
+      setBusy(false);
+      return;
+    } catch (err) {
+      addMessage('error', err.message);
+      setBusy(false);
+      return;
+    }
+  }
   setBusy(true);
   historyReqSeq++;
   const sentAt = Date.now();
@@ -2629,6 +2649,8 @@ async function sendNow(extra = {}) {
   }
 }
 $('composer').onsubmit = (event) => { event.preventDefault(); sendNow(); };
+$('modeChat').onclick = () => setSendMode('chat');
+$('modeCoding').onclick = () => setSendMode('coding');
 function fitInput() {
   const input = $('input');
   input.style.height = 'auto';
@@ -2985,7 +3007,7 @@ for (const t of prefTabs) {
 }
 try { const last = localStorage.getItem('prefsPage'); if (last && prefTabs.some((t) => t.dataset.page === last)) showPrefPage(last); } catch { /* 从第一页开始 */ }
 // 本机版：设置里的“更新”页（看 GitHub 上的新版本、一键更新）
-import('/assets/2.3.38-c091c5893df48a6c5794/update-tab.js').then((m) => m.initUpdateTab()).catch(() => {});
+import('/assets/2.3.38-47aae8ed10d43bbe88a2/update-tab.js').then((m) => m.initUpdateTab()).catch(() => {});
 
 // 设置里的几页（prefs-panels.js）
 setupPrefsPanels({ api, el, prefsFills });
@@ -3198,7 +3220,7 @@ function showName(name) {
   document.title = n;
   if (!document.querySelector('link[rel="icon"]')) {
     const ic = document.createElement('link');
-    ic.rel = 'icon'; ic.type = 'image/png'; ic.href = '/assets/2.3.38-c091c5893df48a6c5794/favicon.png';
+    ic.rel = 'icon'; ic.type = 'image/png'; ic.href = '/assets/2.3.38-47aae8ed10d43bbe88a2/favicon.png';
     document.head.append(ic);
   }
   $('nameInput').value = n === DEFAULT_NAME ? '' : n;
