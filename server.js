@@ -92,7 +92,7 @@ const voicepack = createVoicepack({ root: process.env.MEMORY_VOICES_ROOT || DATA
 sound.setPack(voicepack);
 voicepack.loadEdge(); // 先把 Edge 的声音列好，它挑的时候才认得
 const selfcode = createSelfcode({ root: __dirname, data: DATA, runTests: nodeTests(__dirname), initialProposals: load(FILES.proposals, []), saveProposals: (value) => store(FILES.proposals, value) });
-const coding = createCoding({ root: __dirname, data: DATA, onEvent: broadcast });
+const coding = createCoding({ root: __dirname, data: DATA, onEvent: broadcast, complete, cfgOf: () => config });
 setSelfcode(selfcode);
 setCoding(coding);
 // 用户所在的时区：浏览器打开时告诉过的，按那边的钟算几点、今天昨天；没告诉过用服务器的

@@ -241,20 +241,25 @@ export function setupPrefsPanels({ api, el, prefsFills }) {
   async function fillCoding() {
     try {
       const c = await api('/api/coding');
+      const cur = c.backends.find((b) => b.id === c.backend);
       $('codingBackends').replaceChildren(...c.backends.map((b) => {
-        const btn = el('button', b.name, b.id === c.backend ? 'switch on' : 'switch');
+        const isCur = b.id === c.backend;
+        const btn = el('button', b.name + (isCur ? ' ✓' : ''), isCur ? 'switch on' : 'switch');
         btn.type = 'button';
         btn.setAttribute('role', 'switch');
-        btn.setAttribute('aria-checked', String(b.id === c.backend));
-        btn.title = b.id;
+        btn.setAttribute('aria-checked', String(isCur));
+        btn.title = b.kind === 'api' ? (b.ready ? '用对话里配好的模型接口' : '对话的 API 设置里还没配好模型') : b.id;
+        if (b.kind === 'api' && !b.ready) { btn.disabled = true; btn.title += '（先到设置 → API 配好模型）'; }
         btn.onclick = async () => {
           btn.disabled = true;
-          try { await api('/api/coding/backend', { id: b.id }); } catch (err) { alert(err.message); btn.disabled = false; }
+          try { await api('/api/coding/backend', { id: b.id }); fillCoding(); } catch (err) { alert(err.message); btn.disabled = false; }
         };
         return btn;
       }));
       $('codingDir').value = c.projectsDir || '';
-      $('codingStatus').textContent = c.projectsDir ? `项目目录：${c.projectsDir}` : '还没绑项目目录';
+      $('codingStatus').textContent = c.projectsDir
+        ? `当前后端：${cur ? cur.name : c.backend} · 项目目录：${c.projectsDir}`
+        : `当前后端：${cur ? cur.name : c.backend} · 还没绑项目目录`;
     } catch { $('codingStatus').textContent = '读不到编程后端配置'; }
   }
   $('codingDirSave').onclick = async () => {

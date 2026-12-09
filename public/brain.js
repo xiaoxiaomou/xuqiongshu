@@ -1,14 +1,14 @@
-import { initApiSettings, openApiTab } from '/assets/2.3.38-28957f7947b2bc9e6390/api-settings.js';
-import { createFace } from '/assets/2.3.38-28957f7947b2bc9e6390/face.js';
-import { sfx, sfxOn, setSfx } from '/assets/2.3.38-28957f7947b2bc9e6390/sfx.js';
-import { createHud } from '/assets/2.3.38-28957f7947b2bc9e6390/hud.js';
-import { setupMic } from '/assets/2.3.38-28957f7947b2bc9e6390/mic.js';
-import { setupCall } from '/assets/2.3.38-28957f7947b2bc9e6390/call.js';
-import { docCard } from '/assets/2.3.38-28957f7947b2bc9e6390/doc.js';
-import { madeCard } from '/assets/2.3.38-28957f7947b2bc9e6390/files-page.js';
-import { setupPages } from '/assets/2.3.38-28957f7947b2bc9e6390/pages.js';
-import { setupPrefsPanels } from '/assets/2.3.38-28957f7947b2bc9e6390/prefs-panels.js';
-import { setupSessions } from '/assets/2.3.38-28957f7947b2bc9e6390/sessions.js';
+import { initApiSettings, openApiTab } from '/assets/2.3.38-c091c5893df48a6c5794/api-settings.js';
+import { createFace } from '/assets/2.3.38-c091c5893df48a6c5794/face.js';
+import { sfx, sfxOn, setSfx } from '/assets/2.3.38-c091c5893df48a6c5794/sfx.js';
+import { createHud } from '/assets/2.3.38-c091c5893df48a6c5794/hud.js';
+import { setupMic } from '/assets/2.3.38-c091c5893df48a6c5794/mic.js';
+import { setupCall } from '/assets/2.3.38-c091c5893df48a6c5794/call.js';
+import { docCard } from '/assets/2.3.38-c091c5893df48a6c5794/doc.js';
+import { madeCard } from '/assets/2.3.38-c091c5893df48a6c5794/files-page.js';
+import { setupPages } from '/assets/2.3.38-c091c5893df48a6c5794/pages.js';
+import { setupPrefsPanels } from '/assets/2.3.38-c091c5893df48a6c5794/prefs-panels.js';
+import { setupSessions } from '/assets/2.3.38-c091c5893df48a6c5794/sessions.js';
 
 // 低性能模式：界面和功能一样，只是不画 3D 脑图——不下载 three.js、不开 WebGL、不跑布局和外皮的后台线程。
 // 画图用的东西换成一个什么都不做的替身，原来的代码照常调用，只是全都落空
@@ -21,9 +21,9 @@ const inert = new Proxy(function inert() {}, {
 });
 const load = (url) => (PERF ? Promise.resolve(inert) : import(url));
 const [THREE, { OrbitControls }, { EffectComposer }, { RenderPass }, { UnrealBloomPass }, { OutputPass }, neuron] = await Promise.all([
-  load('/assets/2.3.38-28957f7947b2bc9e6390/vendor/three.module.js'), load('/assets/2.3.38-28957f7947b2bc9e6390/vendor/OrbitControls.js'), load('/assets/2.3.38-28957f7947b2bc9e6390/vendor/jsm/postprocessing/EffectComposer.js'),
-  load('/assets/2.3.38-28957f7947b2bc9e6390/vendor/jsm/postprocessing/RenderPass.js'), load('/assets/2.3.38-28957f7947b2bc9e6390/vendor/jsm/postprocessing/UnrealBloomPass.js'), load('/assets/2.3.38-28957f7947b2bc9e6390/vendor/jsm/postprocessing/OutputPass.js'),
-  load('/assets/2.3.38-28957f7947b2bc9e6390/neuron.js'),
+  load('/assets/2.3.38-c091c5893df48a6c5794/vendor/three.module.js'), load('/assets/2.3.38-c091c5893df48a6c5794/vendor/OrbitControls.js'), load('/assets/2.3.38-c091c5893df48a6c5794/vendor/jsm/postprocessing/EffectComposer.js'),
+  load('/assets/2.3.38-c091c5893df48a6c5794/vendor/jsm/postprocessing/RenderPass.js'), load('/assets/2.3.38-c091c5893df48a6c5794/vendor/jsm/postprocessing/UnrealBloomPass.js'), load('/assets/2.3.38-c091c5893df48a6c5794/vendor/jsm/postprocessing/OutputPass.js'),
+  load('/assets/2.3.38-c091c5893df48a6c5794/neuron.js'),
 ]);
 const { shared, makeGlow, growDendrites, shapeSoma, makeSkin, setSolid, SKIN_SOMA, makeAxonBatch, makeSomaBatch, makeHaloBatch, makeDendriteBatch, axonShapeFor, axonPoint } = neuron;
 if (PERF) document.body.classList.add('chat-only');
@@ -1069,7 +1069,7 @@ function applyGraphLite(next) {
 const delta = new THREE.Vector3();
 
 // 布局在后台线程里算（layout-worker.js）：画面每帧照常画，算好一步就把新位置拿回来
-const layoutWorker = PERF ? { postMessage() {} } : new Worker('/assets/2.3.38-28957f7947b2bc9e6390/layout-worker.js');
+const layoutWorker = PERF ? { postMessage() {} } : new Worker('/assets/2.3.38-c091c5893df48a6c5794/layout-worker.js');
 let layoutOrder = []; // 交给后台的神经元，按这个顺序对应数组
 let layoutVersion = 0;
 let layoutBusy = false;
@@ -1408,7 +1408,7 @@ window.addEventListener('keydown', (e) => {
 // ---------- 近看时：胞体和树突融成一整张皮，越近越细；远了换回便宜的样子 ----------
 // 外皮在后台线程里算（skin-worker.js），一次算一个；同时最多留 SKIN.max 个，最近的优先。
 const SKIN = { nearPx: 24, farPx: 18, finePx: 160, coarse: 0.04, fine: 0.022, max: 32 };
-const skinWorker = PERF ? { postMessage() {} } : new Worker('/assets/2.3.38-28957f7947b2bc9e6390/skin-worker.js');
+const skinWorker = PERF ? { postMessage() {} } : new Worker('/assets/2.3.38-c091c5893df48a6c5794/skin-worker.js');
 let skinBusy = null;
 skinWorker.onmessage = (e) => {
   const job = skinBusy;
@@ -2208,20 +2208,25 @@ function finishCodingProposal(p) {
 async function fillCoding() {
   try {
     const c = await api('/api/coding');
+    const cur = c.backends.find((b) => b.id === c.backend);
     $('codingBackends').replaceChildren(...c.backends.map((b) => {
-      const btn = el('button', b.name, b.id === c.backend ? 'switch on' : 'switch');
+      const isCur = b.id === c.backend;
+      const btn = el('button', b.name + (isCur ? ' ✓' : ''), isCur ? 'switch on' : 'switch');
       btn.type = 'button';
       btn.setAttribute('role', 'switch');
-      btn.setAttribute('aria-checked', String(b.id === c.backend));
-      btn.title = b.id;
+      btn.setAttribute('aria-checked', String(isCur));
+      btn.title = b.kind === 'api' ? (b.ready ? '用对话里配好的模型接口' : '对话的 API 设置里还没配好模型') : b.id;
+      if (b.kind === 'api' && !b.ready) { btn.disabled = true; btn.title += '（先到设置 → API 配好模型）'; }
       btn.onclick = async () => {
         btn.disabled = true;
-        try { await api('/api/coding/backend', { id: b.id }); } catch (err) { alert(err.message); btn.disabled = false; }
+        try { await api('/api/coding/backend', { id: b.id }); fillCoding(); } catch (err) { alert(err.message); btn.disabled = false; }
       };
       return btn;
     }));
     $('codingDir').value = c.projectsDir || '';
-    $('codingStatus').textContent = c.projectsDir ? `项目目录：${c.projectsDir}` : '还没绑项目目录';
+    $('codingStatus').textContent = c.projectsDir
+      ? `当前后端：${cur ? cur.name : c.backend} · 项目目录：${c.projectsDir}`
+      : `当前后端：${cur ? cur.name : c.backend} · 还没绑项目目录`;
   } catch { $('codingStatus').textContent = '读不到编程后端配置'; }
 }
 /** 服务重启后，连上了就刷新页面。 */
@@ -2980,7 +2985,7 @@ for (const t of prefTabs) {
 }
 try { const last = localStorage.getItem('prefsPage'); if (last && prefTabs.some((t) => t.dataset.page === last)) showPrefPage(last); } catch { /* 从第一页开始 */ }
 // 本机版：设置里的“更新”页（看 GitHub 上的新版本、一键更新）
-import('/assets/2.3.38-28957f7947b2bc9e6390/update-tab.js').then((m) => m.initUpdateTab()).catch(() => {});
+import('/assets/2.3.38-c091c5893df48a6c5794/update-tab.js').then((m) => m.initUpdateTab()).catch(() => {});
 
 // 设置里的几页（prefs-panels.js）
 setupPrefsPanels({ api, el, prefsFills });
@@ -3193,7 +3198,7 @@ function showName(name) {
   document.title = n;
   if (!document.querySelector('link[rel="icon"]')) {
     const ic = document.createElement('link');
-    ic.rel = 'icon'; ic.type = 'image/png'; ic.href = '/assets/2.3.38-28957f7947b2bc9e6390/favicon.png';
+    ic.rel = 'icon'; ic.type = 'image/png'; ic.href = '/assets/2.3.38-c091c5893df48a6c5794/favicon.png';
     document.head.append(ic);
   }
   $('nameInput').value = n === DEFAULT_NAME ? '' : n;
