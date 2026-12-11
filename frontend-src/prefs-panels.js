@@ -237,39 +237,224 @@ export function setupPrefsPanels({ api, el, prefsFills }) {
     };
   }
 
-  // 编程后端：选后端、绑项目目录
-  async function fillCoding() {
-    try {
-      const c = await api('/api/coding');
-      const cur = c.backends.find((b) => b.id === c.backend);
-      $('codingBackends').replaceChildren(...c.backends.map((b) => {
-        const isCur = b.id === c.backend;
-        const btn = el('button', b.name + (isCur ? ' ✓' : ''), isCur ? 'switch on' : 'switch');
-        btn.type = 'button';
-        btn.setAttribute('role', 'switch');
-        btn.setAttribute('aria-checked', String(isCur));
-        btn.title = b.kind === 'api' ? (b.ready ? '用对话里配好的模型接口' : '对话的 API 设置里还没配好模型') : b.id;
-        if (b.kind === 'api' && !b.ready) { btn.disabled = true; btn.title += '（先到设置 → API 配好模型）'; }
-        btn.onclick = async () => {
-          btn.disabled = true;
-          try { await api('/api/coding/backend', { id: b.id }); fillCoding(); } catch (err) { alert(err.message); btn.disabled = false; }
-        };
-        return btn;
-      }));
-      $('codingDir').value = c.projectsDir || '';
-      $('codingStatus').textContent = c.projectsDir
-        ? `当前后端：${cur ? cur.name : c.backend} · 项目目录：${c.projectsDir}`
-        : `当前后端：${cur ? cur.name : c.backend} · 还没绑项目目录`;
-    } catch { $('codingStatus').textContent = '读不到编程后端配置'; }
-  }
-  $('codingDirSave').onclick = async () => {
-    const dir = $('codingDir').value.trim();
-    if (!dir) { alert('先填目录'); return; }
-    try { await api('/api/coding/dir', { dir }); fillCoding(); } catch (err) { alert(err.message); }
-  };
-  $('codingDirClear').onclick = async () => {
-    try { await api('/api/coding/dir', { dir: '' }); fillCoding(); } catch (err) { alert(err.message); }
-  };
 
-  prefsFills.push(fillSkills, fillWorld, fillPrompt, fillTireless, fillCoding);
+  // 市场：skill 包 + MCP 服务器
+  function renderMarketPacks(packs) {
+    const box = $('marketPacks');
+    if (!box) return;
+    box.replaceChildren(...packs.map((p) => {
+      const row = el('div', undefined, 'pref compact');
+      const text = el('div', undefined, 'pref-text');
+      text.append(el('b', p.name), el('p', p.desc, 'hint'));
+      const sw = el('button', p.on ? '开' : '关', 'switch');
+      sw.type = 'button';
+      sw.setAttribute('role', 'switch');
+      sw.setAttribute('aria-checked', String(p.on));
+      sw.setAttribute('aria-label', p.name);
+      sw.onclick = async () => {
+        sw.disabled = true;
+        try { renderMarketPacks((await api('/api/market/pack', { id: p.id, on: !p.on })).packs); } catch (err) { alert(err.message); sw.disabled = false; }
+      };
+      row.append(text, sw);
+      return row;
+    }));
+  }
+  function renderMarketMcps(mcps) {
+    const box = $('marketMcps');
+    if (!box) return;
+    if (!mcps.length) { box.replaceChildren(el('p', '还没装 MCP 服务器，下方可以装', 'hint skill-empty')); return; }
+    box.replaceChildren(...mcps.map((m) => {
+      const row = el('div', undefined, 'pref compact');
+      const text = el('div', undefined, 'pref-text');
+      text.append(el('b', m.name), el('p', (m.tools ? '工具：' + m.tools.join('、') : '') + m.desc, 'hint'));
+      const sw = el('button', m.on ? '开' : '关', 'switch');
+      sw.type = 'button';
+      sw.setAttribute('role', 'switch');
+      sw.setAttribute('aria-checked', String(m.on));
+      sw.setAttribute('aria-label', m.name);
+      sw.onclick = async () => {
+        sw.disabled = true;
+        try { renderMarketMcps((await api('/api/market/mcp', { action: 'set', id: m.id, on: !m.on })).mcps); } catch (err) { alert(err.message); sw.disabled = false; }
+      };
+      const del = el('button', '删', 'ghost');
+      del.type = 'button';
+      del.onclick = async () => {
+        if (!confirm('删掉 MCP「' + m.name + '」？')) return;
+        try { renderMarketMcps((await api('/api/market/mcp', { action: 'remove', id: m.id })).mcps); } catch (err) { alert(err.message); }
+      };
+      row.append(text, sw, del);
+      return row;
+    }));
+  }
+  function renderMarketHub(list) {
+    const box = $('hubList');
+    if (!box) return;
+    if (!list.length) { box.replaceChildren(el('p', '还没装 skill', 'hint skill-empty')); return; }
+    box.replaceChildren(...list.map((h) => {
+      const row = el('div', undefined, 'pref compact');
+      const text = el('div', undefined, 'pref-text');
+      text.append(el('b', h.name), el('p', h.desc || h.slug, 'hint'));
+      const sw = el('button', h.on ? '开' : '关', 'switch');
+      sw.type = 'button';
+      sw.setAttribute('role', 'switch');
+      sw.setAttribute('aria-checked', String(h.on));
+      sw.setAttribute('aria-label', h.name);
+      sw.onclick = async () => {
+        sw.disabled = true;
+        try { renderMarketHub((await api('/api/market/hub/set', { id: h.id, on: !h.on })).hub); } catch (err) { alert(err.message); sw.disabled = false; }
+      };
+      const del = el('button', '删', 'ghost');
+      del.type = 'button';
+      del.onclick = async () => {
+        if (!confirm('删掉 skill「' + h.name + '」？')) return;
+        try { renderMarketHub((await api('/api/market/hub/remove', { id: h.id })).hub); } catch (err) { alert(err.message); }
+      };
+      row.append(text, sw, del);
+      return row;
+    }));
+  }
+
+  function renderMarketRank(list, cat) {
+    const box = $('hubRankList');
+    if (!box) return;
+    if (!list.length) { box.replaceChildren(el('p', '这个分类下还没有 skill', 'hint skill-empty')); return; }
+    box.replaceChildren(...list.map((s) => {
+      const row = el('div', undefined, 'pref compact');
+      const text = el('div', undefined, 'pref-text');
+      text.append(el('b', s.name), el('p', (s.description || '') + (s.category ? ' · ' + catLabel(s.category) : ''), 'hint'));
+      const install = el('button', '装', 'switch');
+      install.type = 'button';
+      install.onclick = async () => {
+        install.disabled = true;
+        try {
+          await api('/api/market/hub/install', { slug: s.slug });
+          renderMarketHub((await api('/api/market/hub')).hub);
+          box.replaceChildren(el('p', '装好了「' + s.name + '」，在下面开关启用', 'hint skill-empty'));
+        } catch (err) { alert(err.message); install.disabled = false; }
+      };
+      row.append(text, install);
+      return row;
+    }));
+  }
+
+  // 分类名：接口给的英文 category 换成中文标签，顺序按常用程度排
+  const RANK_CATS = [
+    ['dev-programming', '编程'],
+    ['design-media', '内容创作'],
+    ['ai-agent', 'AI 智能体'],
+    ['education', '学习教育'],
+    ['knowledge-management', '知识管理'],
+    ['business-ops', '商业运营'],
+    ['it-ops-security', '运维安全'],
+    ['life-service', '生活服务'],
+    ['office-efficiency', '办公效率'],
+    ['data-analysis', '数据分析'],
+    ['professional', '专业服务'],
+  ];
+  // design-media 和 content-creation 都算「内容创作」，tab 只留一个
+  const CONTENT_CATS = ['design-media', 'content-creation'];
+  const catLabel = (c) => { if (!c) return '全部'; const hit = RANK_CATS.find(([k]) => k === c); if (hit) return hit[1]; if (CONTENT_CATS.includes(c)) return '内容创作'; return c.replace(/-/g, ' '); };
+  const inCat = (s, cat) => !cat || s.category === cat || (cat === 'design-media' && CONTENT_CATS.includes(s.category));
+
+  // 排行区：上面一排分类（全部/编程/内容创作…），下面是该分类的 skill，点分类就换
+  async function loadMarketRank(type = 'hot', cat = '') {
+    const tabs = $('hubRankTabs');
+    const box = $('hubRankList');
+    if (!box) return;
+    try {
+      const list = (await api('/api/market/hub/rankings?type=' + encodeURIComponent(type))).hub || [];
+      const cats = ['', ...RANK_CATS.map(([k]) => k)];
+      if (tabs) {
+        tabs.replaceChildren(...cats.map((c) => {
+          const b = el('button', catLabel(c) || '全部', 'ghost' + (c === cat ? ' on' : ''));
+          b.type = 'button';
+          b.dataset.cat = c;
+          b.onclick = () => { tabs.querySelectorAll('button').forEach((x) => x.classList.remove('on')); b.classList.add('on'); loadMarketRank(type, c); };
+          return b;
+        }));
+      }
+      renderMarketRank(list.filter((s) => inCat(s, cat)), cat);
+    } catch (err) { box.replaceChildren(el('p', '排行读不到：' + err.message, 'hint skill-empty')); }
+  }
+
+  function renderMcpRec(list) {
+    const box = $('mcpRecList');
+    if (!box) return;
+    box.replaceChildren(...list.map((m) => {
+      const row = el('div', undefined, 'pref compact');
+      const text = el('div', undefined, 'pref-text');
+      text.append(el('b', m.name), el('p', m.desc + (m.installed ? '（已装）' : ''), 'hint'));
+      const install = el('button', m.installed ? '已装' : '装', m.installed ? 'ghost' : 'switch');
+      install.type = 'button';
+      install.disabled = !!m.installed;
+      if (!m.installed) install.onclick = async () => {
+        install.disabled = true;
+        try {
+          await api('/api/market/mcp', { action: 'add', id: m.id, name: m.name, command: m.command, args: m.args });
+          renderMcpRec((await api('/api/market/mcp/catalog')).mcps);
+          renderMarketMcps((await api('/api/market')).mcps);
+        } catch (err) { alert(err.message); install.disabled = false; }
+      };
+      row.append(text, install);
+      return row;
+    }));
+  }
+
+  async function fillMarket() {
+    try {
+      const r = await (await fetch('/api/market')).json();
+      renderMarketPacks(r.packs || []);
+      renderMarketMcps(r.mcps || []);
+      renderMarketHub(r.hub || []);
+      renderMcpRec((await api('/api/market/mcp/catalog')).mcps || []);
+      loadMarketRank('hot');
+    } catch { $('marketMcps').replaceChildren(el('p', '读不到', 'hint skill-empty')); }
+    const searchBtn = $('hubSearchBtn');
+    if (searchBtn) searchBtn.onclick = async () => {
+      const q = $('hubSearch').value.trim();
+      if (!q) return;
+      searchBtn.disabled = true;
+      try {
+        const r = await api('/api/market/hub/search', { q });
+        const box = $('hubResults');
+        const results = (r && r.hub && r.hub.results) || [];
+        if (!results.length) { box.replaceChildren(el('p', '没搜到', 'hint skill-empty')); }
+        else box.replaceChildren(...results.map((s) => {
+          const row = el('div', undefined, 'pref compact');
+          const text = el('div', undefined, 'pref-text');
+          text.append(el('b', s.name), el('p', ((s.description || '') + '').slice(0, 80) + (s.category ? ' · ' + catLabel(s.category) : '') + ' · ' + s.slug, 'hint'));
+          const install = el('button', '装', 'switch');
+          install.type = 'button';
+          install.onclick = async () => {
+            install.disabled = true;
+            try {
+              await api('/api/market/hub/install', { slug: s.slug });
+              renderMarketHub((await api('/api/market/hub')).hub);
+              box.replaceChildren(el('p', '装好了「' + s.name + '」，在下面开关启用', 'hint skill-empty'));
+            } catch (err) { alert(err.message); install.disabled = false; }
+          };
+          row.append(text, install);
+          return row;
+        }));
+      } catch (err) { alert(err.message); }
+      searchBtn.disabled = false;
+    };
+    const addBtn = $('mcpAddBtn');
+    if (addBtn) addBtn.onclick = async () => {
+      addBtn.disabled = true;
+      const id = $('mcpId').value.trim();
+      const name = $('mcpName').value.trim();
+      const cmd = $('mcpCmd').value.trim();
+      const args = $('mcpArgs').value.trim().split(/\s+/).filter(Boolean);
+      if (!id || !cmd) { alert('id 和命令都要填'); addBtn.disabled = false; return; }
+      try {
+        const r = await api('/api/market/mcp', { action: 'add', id, name, command: cmd, args });
+        renderMarketMcps(r.mcps || []);
+        $('mcpId').value = ''; $('mcpName').value = ''; $('mcpCmd').value = ''; $('mcpArgs').value = '';
+      } catch (err) { alert(err.message); }
+      addBtn.disabled = false;
+    };
+  }
+
+  prefsFills.push(fillSkills, fillWorld, fillPrompt, fillTireless, fillMarket);
 }

@@ -102,7 +102,6 @@ export function setupPages({ api, el, addMessage, addNotice, isDoc }) {
   }
   $('openFiles').onclick = () => { $('files').showModal(); filesPage.load(); };
   $('closeFiles').onclick = () => $('files').close();
-
   $('closeGallery').onclick = () => $('gallery').close();
   $('galleryBack').onclick = showGalleryGrid;
   $('galleryPrev').onclick = () => showDrawing(gallery.index - 1);

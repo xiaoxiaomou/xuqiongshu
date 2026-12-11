@@ -31,20 +31,29 @@ function speakerLabel(name) {
   const m = /^([a-z]{2})_(.+)$/.exec(name);
   return m && SPEAKER_KINDS[m[1]] ? `${SPEAKER_KINDS[m[1]]} ${m[2]}` : name;
 }
+// 语速：0.5（慢）~ 2（快）；脏数据一律按 1 倍念
+function rateOf(voice) {
+  const r = Number(voice && voice.rate);
+  return Number.isFinite(r) ? Math.min(2, Math.max(0.5, r)) : 1;
+}
 
-// 给用户挑的声音：固定 5 个女声、5 个男声，都是微软 Edge 的中文神经网络声音（网上口碑最好的一批，晓晓、云希最常被推荐）。
-// 按口碑排；只列这 10 个，换设备、换浏览器都一样。
+// 给用户挑的声音：8 个女声、6 个男声，都是微软 Edge 的中文神经网络声音（网上口碑最好的一批，晓晓、云希最常被推荐）。
+// 按口碑排；只列这 14 个，换设备、换浏览器都一样。Edge 的中文声音就这些，再多要接别家 TTS。
 const VOICE_MENU = [
   ['zh-CN-XiaoxiaoNeural', '女声', '晓晓 · 温暖自然'],
   ['zh-CN-XiaoyiNeural', '女声', '晓伊 · 活泼'],
   ['zh-TW-HsiaoChenNeural', '女声', '晓臻 · 台湾腔，亲切'],
   ['zh-TW-HsiaoYuNeural', '女声', '晓雨 · 台湾腔，柔和'],
   ['zh-CN-liaoning-XiaobeiNeural', '女声', '晓北 · 东北口音，爽朗'],
+  ['zh-CN-shaanxi-XiaoniNeural', '女声', '晓妮 · 陕西腔，明亮'],
+  ['zh-HK-HiuGaaiNeural', '女声', '晓佳 · 粤语，亲切'],
+  ['zh-HK-HiuMaanNeural', '女声', '晓曼 · 粤语，温柔'],
   ['zh-CN-YunxiNeural', '男声', '云希 · 阳光自然'],
   ['zh-CN-YunjianNeural', '男声', '云健 · 有激情'],
   ['zh-CN-YunyangNeural', '男声', '云扬 · 沉稳，播音腔'],
   ['zh-CN-YunxiaNeural', '男声', '云夏 · 少年音'],
-  ['zh-HK-WanLungNeural', '男声', '云龙 · 粤语，亲切'], // 台湾的云哲（zh-TW-YunJhe）在列表里但念不出声，换成这个
+  ['zh-TW-YunJheNeural', '男声', '云哲 · 台湾腔，自然'],
+  ['zh-HK-WanLungNeural', '男声', '云龙 · 粤语，亲切'],
 ].map(([short, gender, traits]) => ({ name: `edge:${short}`, short, lang: short.split('-').slice(0, 2).join('-'), gender, traits }));
 
 /** 念不出来的原因说成人话：Python 本身跑不起来（没装/没权限）和连不上微软分开说。 */
@@ -194,7 +203,7 @@ function createVoicepack({ root, engine, python = process.env.GM_PYTHON || (proc
   async function speakEdge(voice, words) {
     const short = String(voice.name).replace(/^edge:/, '');
     if (!/^[A-Za-z]{2}-[\w-]+Neural$/.test(short)) throw new Error('没有这个声音');
-    const rate = voice.rate || 1;
+    const rate = rateOf(voice);
     const key = crypto.createHash('sha1').update(JSON.stringify([voice.name, rate, words])).digest('hex').slice(0, 16);
     const out = path.join(audioDir, `${key}.mp3`);
     if (fs.existsSync(out)) return `${key}.mp3`;
@@ -218,7 +227,7 @@ function createVoicepack({ root, engine, python = process.env.GM_PYTHON || (proc
     const f = describe(folder);
     if (!f) throw new Error('这个声音的文件不全');
     const words = String(text).slice(0, VOICEPACK.maxChars);
-    const rate = voice.rate || 1;
+    const rate = rateOf(voice);
     const key = crypto.createHash('sha1').update(JSON.stringify([voice.name, voice.sid || 0, rate, words])).digest('hex').slice(0, 16);
     const out = path.join(audioDir, `${key}.wav`);
     if (fs.existsSync(out)) return `${key}.wav`;

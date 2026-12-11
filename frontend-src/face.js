@@ -32,6 +32,8 @@ export function createFace(canvas, wordEl, whyEl) {
   let wanderX = 0, wanderY = 0, nextWander = 0;
   let flash = null; // { color, until }
   let plain = false; // 通话时铺满全屏：不闪边框、不故障、四角不压暗（只留扫描线）
+  let thinking = false; // 它正在想（回话、干活）：灯色和动作都跟着动起来
+  let hueCur = 172;     // 灯的颜色：平静青绿；高兴偏暖金、低落偏冷蓝、生气偏红
   // 待机小动作
   let idle = null; // { kind, start, until }
   let nextIdle = performance.now() + 4000;
@@ -39,6 +41,19 @@ export function createFace(canvas, wordEl, whyEl) {
   let colors = null; let colorsAt = 0;
 
   const e = (k) => data.emo[k] || 0;
+
+  /** 说话时的口型和表情节拍：每句 2~3 秒，句间停顿；音节 60~250ms，口型宽窄、圆唇各有变化 */
+  function speech(now) {
+    if (reduce.matches) return { amp: 0.6, wide: 1, round: 0.2 };
+    const phrase = Math.sin(now / 1000 * 1.05) * 0.5 + 0.5;
+    const gate = phrase > 0.42 ? Math.min(1, (phrase - 0.42) * 4) : 0; // 句子说一会儿停一下
+    const a = Math.sin(now / 95) * 0.55 + Math.sin(now / 61 + 1.3) * 0.3 + Math.sin(now / 143 + 2.1) * 0.15;
+    const amp = Math.max(0, a * 0.5 + 0.5) * gate;
+    const wide = 1 + Math.sin(now / 210 + 0.7) * 0.35;
+    const round = Math.max(0, Math.sin(now / 170 + 1.9)) * 0.7;
+    return { amp, wide, round };
+  }
+
   const clamp = (x, a = -1, b = 1) => Math.max(a, Math.min(b, x));
 
   function target(now) {
@@ -79,6 +94,19 @@ export function createFace(canvas, wordEl, whyEl) {
     if (!free) idle = null;
     else if (idle && now > idle.until) { idle = null; nextIdle = now + 4500 + Math.random() * 6500; }
     else if (!idle && now > nextIdle) idle = pickIdle(now, { bored, joy, sad, anger, fear });
+    if (!data.asleep && !data.talking && (thinking || data.busy)) {
+      // 在想事：眼睛慢慢地左右找，边找边往上瞟，眉毛一边挑起再放下
+      t.lookX = Math.sin(now / 900) * 0.6;
+      t.lookY = -0.9;
+      t.browTilt = Math.max(t.browTilt, 0.5 + Math.sin(now / 620) * 0.22);
+    }
+    if (data.talking && !data.asleep) {
+      const sp = speech(now);
+      t.browY = clamp(Math.max(t.browY, sp.amp * 0.55), 0, 1);
+      t.browTilt = Math.max(t.browTilt, sp.amp * 0.2);
+      t.open = clamp(Math.min(t.open, 1 - sp.amp * 0.12), 0.2, 1);
+      t.lookY = -0.15 + sp.amp * 0.25;
+    }
     if (data.asleep) { t.lookX = 0; t.lookY = 0; }
     else if (data.listening) { t.lookX = -0.6; t.lookY = 1; }
     else if (data.busy) { t.lookX = 1; t.lookY = -1; }
@@ -110,6 +138,7 @@ export function createFace(canvas, wordEl, whyEl) {
       }
     }
     bob = reduce.matches || data.asleep ? 0 : Math.sin(now / 1700) * 0.5; // 呼吸：上下一格细灯
+    if (data.talking && !reduce.matches) bob += Math.sin(now / 115) * 0.5 * speech(now).amp; // 说话时头跟着音节点
     return t;
   }
 
@@ -138,6 +167,34 @@ export function createFace(canvas, wordEl, whyEl) {
       red: v('--face-hot', '#ff5c8a'), amber: v('--face-warn', '#ffc857'), pass: v('--face-ok', '#5cffa3'),
       glint: '#ffffff',
     };
+  }
+
+  /** 现在该是什么颜色：平静青绿；高兴暖金、低落冷蓝、生气偏红；想事时偏亮青 */
+  function hueTarget() {
+    const anger = e('怒');
+    const joy = clamp(e('喜') + e('自豪') * 0.6 + e('感激') * 0.5, 0, 1);
+    const sad = clamp(e('悲') + e('忧') * 0.7 + e('孤单') * 0.6, 0, 1);
+    if (anger > 0.45) return 356;
+    if (joy > 0.3) return 42;
+    if (sad > 0.3) return 218;
+    if (thinking || data.busy) return 188;
+    return 170;
+  }
+  /** 四档灯色：色相慢慢靠过去，想事时整体轻轻呼吸 */
+  function tint(now) {
+    const to = hueTarget();
+    if (reduce.matches) hueCur = to;
+    else hueCur += ((((to - hueCur + 540) % 360) - 180)) * 0.06;
+    const h = Math.round(hueCur / 8) * 8; // 量化一点，底图不用每帧重画
+    const fade = 1 - Math.min(0.5, data.sleepy * 0.45);
+    const pulse = (thinking || data.talking) && !reduce.matches ? 1 + Math.sin(now / 260) * 0.08 : 1;
+    const L = (base, k) => Math.max(2, Math.min(96, Math.round(base * fade * k * 100) / 100));
+    return [
+      `hsl(${h} 55% ${L(5, 1)}%)`,
+      `hsl(${h} 80% ${L(22, 1)}%)`,
+      `hsl(${h} 92% ${L(46, pulse)}%)`,
+      `hsl(${h} 96% ${L(66, pulse)}%)`,
+    ];
   }
 
   // "#rrggbb" / "#rgb" / "rgb(…)" → [r, g, b]；认不出就当灰
@@ -214,6 +271,7 @@ export function createFace(canvas, wordEl, whyEl) {
 
   function draw(now) {
     if (!colors || now - colorsAt > 1500) { readColors(); colorsAt = now; }
+    colors.levels = tint(now); // 灯色跟着心情和思考走
     const px = new Map(); // "x,y"（细灯）→ 档位（数字）或颜色（字符串）
     // 坐标都按“格”给（可以带小数），落到最近的细灯上
     const put = (x, y, c = ON) => {
@@ -371,11 +429,20 @@ export function createFace(canvas, wordEl, whyEl) {
       curve(mx + shift - half, mx + shift + half, lo, ON);
     };
     if (data.talking && !reduce.matches) {
-      // 说话：小嘴一张一合
-      const k = (Math.sin(now / 90) + Math.sin(now / 53)) * 0.75 + 1.5; // 0..3，连续
-      const depth = Math.max(0, k - 0.6) * 0.45;
-      if (depth < 0.4) curve(mx - 1.3, mx + 1.3, () => my, ON);
-      else openMouth(1.3 + Math.max(0, cur.smile) * 0.3, my - 0.2, depth, cur.smile > 0.2);
+      // 说话：按音节开口，宽窄和圆唇都变；句间停顿时抿一下嘴
+      const sp = speech(now);
+      if (sp.amp < 0.14) {
+        curve(mx + shift - 1.3, mx + shift + 1.3, () => my, ON);
+        put(mx + shift - 1.6, my - 0.3, MID); put(mx + shift + 1.6, my - 0.3, MID);
+      } else {
+        const half = (0.75 + sp.amp * 1.05) * sp.wide + Math.max(0, cur.smile) * 0.25;
+        const depth = 0.3 + sp.amp * 1.55;
+        openMouth(half, my - 0.25, depth, sp.round < 0.4);
+        if (sp.amp > 0.6) { // 说得大的时候上牙露一点
+          line(mx + shift - half * 0.55, mx + shift + half * 0.55, my - 0.15, MID);
+        }
+        if (cur.smile > 0.35) { put(mx + shift - half - 0.4, my - 0.2, MID); put(mx + shift + half + 0.4, my - 0.2, MID); }
+      }
     } else if (cur.mouthO > 0.35) {
       // 吃惊、害怕：一个小小的 o，越吃惊越圆
       const yawning = idle && idle.kind === 'yawn';
@@ -446,8 +513,8 @@ export function createFace(canvas, wordEl, whyEl) {
       for (const [x, y, color, glow] of lit) { l.globalAlpha = glow; l.fillStyle = color; l.fillRect(x * CELL, y * CELL, CELL, CELL); }
       l.globalAlpha = 1;
       g.globalCompositeOperation = 'lighter';
-      g.filter = 'blur(' + CELL * 1.4 + 'px)'; g.globalAlpha = 0.75; g.drawImage(glowLayer, 0, 0);
-      g.filter = 'blur(' + CELL * 0.4 + 'px)'; g.globalAlpha = 0.45; g.drawImage(glowLayer, 0, 0);
+      g.filter = 'blur(' + CELL * 1.4 + 'px)'; g.globalAlpha = 0.55; g.drawImage(glowLayer, 0, 0);
+      g.filter = 'blur(' + CELL * 0.4 + 'px)'; g.globalAlpha = 0.32; g.drawImage(glowLayer, 0, 0);
       g.filter = 'none'; g.globalAlpha = 1;
     }
     g.globalCompositeOperation = 'lighter';
@@ -471,6 +538,18 @@ export function createFace(canvas, wordEl, whyEl) {
       g.strokeRect(2, 2, canvas.width - 4, canvas.height - 4);
       g.shadowBlur = 0;
       g.globalAlpha = 1;
+    }
+    // 在想事：一道很淡的光带从上往下扫，像屏幕在“处理中”
+    if ((thinking || data.busy) && !data.asleep && !plain && !reduce.matches) {
+      const bandY = ((now / 9) % (H * CELL + 80)) - 40;
+      const grad = g.createLinearGradient(0, bandY, 0, bandY + 40);
+      grad.addColorStop(0, 'rgba(0,0,0,0)');
+      grad.addColorStop(0.5, `hsla(${Math.round(hueCur)} 85% 60% / .18)`);
+      grad.addColorStop(1, 'rgba(0,0,0,0)');
+      g.globalCompositeOperation = 'lighter';
+      g.fillStyle = grad;
+      g.fillRect(0, bandY, canvas.width, 40);
+      g.globalCompositeOperation = 'source-over';
     }
     g.drawImage(screenOverlay(), 0, 0);
   }
@@ -522,6 +601,8 @@ export function createFace(canvas, wordEl, whyEl) {
     setAsleep(v) { data.asleep = !!v; describe(); },
     setTalking(v) { data.talking = !!v; describe(); },
     setBusy(text) { data.busy = text || ''; },
+    /** 正在回话/思考：颜色会呼吸，眼睛会慢慢找，屏幕上扫一道光 */
+    setThinking(v) { thinking = !!v; },
     setListening(v) { data.listening = !!v; },
     /** 通话时铺满全屏：不要边上的特效（闪边框、故障、四角暗角） */
     setPlain(v) { plain = !!v; if (plain) flash = null; },

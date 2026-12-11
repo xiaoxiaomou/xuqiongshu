@@ -172,6 +172,24 @@ test('所有版本都缺块：主体还在就把剩下的读出来并记一笔�
   });
 });
 
+test('存盘先按 toJSON 快照：算完 id 之后内部对象再被改，也不会把块写坏', async () => {
+  const db = fakeDb({ jitter: 3 });
+  const store = new PartStore(db, 'c', 'mem');
+  const live = { me: { name: '它' }, n: 1 };
+  const value = { toJSON: () => ({ me: live.me, n: live.n }) };
+  const saving = store.save(value);
+  // 存盘是异步的：写库前它还在跑，toJSON 交出来的内部对象被改掉了
+  live.me.name = '存盘期间被改掉的名字';
+  live.n = 2;
+  await saving;
+  await store.idle();
+  const loaded = await new PartStore(db, 'c', 'mem').load();
+  assert.equal(loaded.used, 'head');
+  assert.ok(!loaded.degraded, '块的内容要和它的 id 对得上');
+  assert.equal(loaded.value.me.name, '它');
+  assert.equal(loaded.value.n, 1);
+});
+
 // ---- v2.3.27：线上 2026-12-01 gm_u12_state 第 5531 代（当时的 head）丢了 $#core ----
 
 /** 一组会互相复用块的值：来回切，同一块会先没人引用、过一会又被新的 head 用上 */

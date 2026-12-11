@@ -69,7 +69,7 @@
     <button type="button" class="nav" id="openNotebook" title="它的图书馆：它自己写的一本本书与篇目"><span class="no">04</span><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 2.5h3v11h-3zM6.5 2.5h3v11h-3zM10.5 3.5l2.8-.6 1.2 10.2-2.8.6z"/></svg><span class="tx"><span class="en">LIBRARY</span><small>图书馆</small></span><span class="ct num" id="bookCount"></span></button>
     <button type="button" class="nav" id="openGallery" title="它画的画和截的网页"><span class="no">05</span><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="10"/><circle cx="5.5" cy="6.2" r="1"/><path d="M2.5 11.5l3.2-3.2 2.4 2.2 2.2-2.2 3.2 3.2"/></svg><span class="tx"><span class="en">GALLERY</span><small>图片</small></span><span class="ct num" id="galleryCount"></span></button>
     <button type="button" class="nav" id="openFiles" title="它交的文件、资料库、定好的事"><span class="no">06</span><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4h4.5l1.5 1.5H14V13H2V4z"/><path d="M5 9h6M5 11h4"/></svg><span class="tx"><span class="en">FILES</span><small>资料</small></span><span class="ct num" id="filesCount"></span></button>
-    <button type="button" class="nav" id="tabPrefs"><span class="no">08</span><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.4"/><path d="M8 1.8v1.7M8 12.5v1.7M1.8 8h1.7M12.5 8h1.7M3.6 3.6l1.2 1.2M11.2 11.2l1.2 1.2M12.4 3.6l-1.2 1.2M4.8 11.2l-1.2 1.2"/></svg><span class="tx"><span class="en">SETTINGS</span><small>设置</small></span></button>
+    <button type="button" class="nav" id="tabPrefs"><span class="no">07</span><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.4"/><path d="M8 1.8v1.7M8 12.5v1.7M1.8 8h1.7M12.5 8h1.7M3.6 3.6l1.2 1.2M11.2 11.2l1.2 1.2M12.4 3.6l-1.2 1.2M4.8 11.2l-1.2 1.2"/></svg><span class="tx"><span class="en">SETTINGS</span><small>设置</small></span></button>
     <div id="sessions">
       <div class="lab sessions-head">HUBS // <b>中枢与会话</b></div>
       <ul id="sessionList" role="list"></ul>
@@ -116,6 +116,35 @@
           <span class="r" id="logMeta"></span>
         </div>
         <div id="log" aria-live="polite"></div>
+        <!-- 编程模式下的代码编辑器（行号+高亮），下面输入框一直在 -->
+        <section id="fileEditorPanel" class="pnl" aria-label="文本编辑" hidden>
+          <div class="pnl-h">
+            <span class="code">EDIT-01</span>
+            <span class="t"><span class="en">EDITOR</span>/ <span id="edPath">未打开文件</span></span>
+            <span class="r">
+              <span id="edCursor" class="ed-cursor"></span>
+              <span id="edMeta"></span>
+              <button type="button" id="edSave" class="qbtn" title="保存（Ctrl+S）" disabled>保存 <b>SAVE</b></button>
+              <button type="button" id="edClose" class="qbtn" title="关掉这个文件" disabled>关文件 <b>×</b></button>
+            </span>
+          </div>
+          <!-- 代码编辑器：行号 + 语法高亮；真正的输入还是 textarea（输法、撤销都是原生的） -->
+          <div class="code-area" id="codeArea">
+            <div class="code-gutter" aria-hidden="true"><div class="code-gutter-inner" id="edGutterInner"></div></div>
+            <div class="code-scroll">
+              <pre class="code-highlight" id="edHighlight" aria-hidden="true"></pre>
+              <textarea id="edText" class="editor-text" spellcheck="false" wrap="off" autocomplete="off" autocapitalize="off" placeholder="从右边文件列表点一个文件，在这里改；也可以先随便写点。" aria-label="文件内容"></textarea>
+            </div>
+          </div>
+          <div id="edStatus" class="editor-status"></div>
+        </section>
+        <div id="cpQueue" class="cp-queue" hidden>
+          <span class="cp-queue-dot" aria-hidden="true"></span>
+          <span id="cpQueueText" class="cp-queue-text"></span>
+          <span class="grow"></span>
+          <button type="button" id="cpQueueReject" class="qbtn">不要</button>
+          <button type="button" id="cpQueueApprove">同意并派出去</button>
+        </div>
         <form id="composer" class="inp">
           <div id="pending" hidden></div>
           <input id="file" type="file" accept="image/*" multiple hidden>
@@ -252,6 +281,8 @@
     <button type="button" role="tab" id="tab-api" aria-controls="page-api" aria-selected="false" data-page="api">API</button>
     <button type="button" role="tab" id="tab-sound" aria-controls="page-sound" aria-selected="false" data-page="sound">声音</button>
     <button type="button" role="tab" id="tab-skills" aria-controls="page-skills" aria-selected="false" data-page="skills">Skills</button>
+    <button type="button" role="tab" id="tab-market" aria-controls="page-market" aria-selected="false" data-page="market">市场</button>
+    <button type="button" role="tab" id="tab-coding" aria-controls="page-coding" aria-selected="false" data-page="coding">编程</button>
     <button type="button" role="tab" id="tab-world" aria-controls="page-world" aria-selected="false" data-page="world">天穹世界</button>
     <button type="button" role="tab" id="tab-data" aria-controls="page-data" aria-selected="false" data-page="data">数据</button>
     <button type="button" role="tab" id="tab-update" aria-controls="page-update" aria-selected="false" data-page="update">更新</button>
@@ -453,6 +484,10 @@
           <div class="pref-text"><b>说话音量</b><p class="hint">它念出来的声音有多大，只记在这台设备上</p></div>
           <label class="vol"><input type="range" id="voiceVol" min="0" max="100" step="5" value="100" aria-label="说话音量"><b id="voiceVolNum" class="num">100%</b></label>
         </div>
+        <div class="pref">
+          <div class="pref-text"><b>说话语速</b><p class="hint">它念字的快慢，0.5× 慢、2× 快；和声音一起保存</p></div>
+          <label class="vol"><input type="range" id="voiceRate" min="50" max="200" step="5" value="100" aria-label="说话语速"><b id="voiceRateNum" class="num">1×</b></label>
+        </div>
         <div class="pref voice-pick">
           <div class="pref-text">
             <b>它的声音</b>
@@ -474,6 +509,57 @@
       <div class="pref-card" id="skillList"><p class="hint skill-empty">读取中…</p></div>
       <p class="hint group-foot">关掉的事它这阵子做不了，它自己也知道。想、感受、回想、记住、睡觉这些是它心里的事，关不掉</p>
     </section>
+  </div>
+  <div class="prefs-page" role="tabpanel" id="page-market" aria-labelledby="tab-market" hidden>
+    <section class="pref-group" aria-labelledby="gMarket">
+      <h3 id="gMarket">市场 · 下载启用</h3>
+      <div class="pref-card" id="marketRank">
+        <div class="pref">
+          <div class="pref-text">
+            <b>排行 · 推荐</b>
+            <p class="hint">SkillHub 热榜 skill 点「装」就下载；下面是官方推荐 MCP 服务器</p>
+          </div>
+        </div>
+        <div class="pref compact" id="hubRankTabs"><p class="hint skill-empty">读取中…</p></div>
+        <div id="hubRankList"><p class="hint skill-empty">读取中…</p></div>
+      </div>
+      <div class="pref-card" id="marketMcpRec">
+        <div id="mcpRecList"><p class="hint skill-empty">读取中…</p></div>
+      </div>
+      <div class="pref-card" id="marketPacks"><p class="hint skill-empty">读取中…</p></div>
+      <div class="pref-card" id="marketMcps"><p class="hint skill-empty">读取中…</p></div>
+      <div class="pref-card" id="marketAdd">
+        <div class="pref">
+          <div class="pref-text">
+            <b>装 MCP 服务器</b>
+            <p class="hint">填 id、名字、启动命令（npx 包名），装好后在下面列表里开关</p>
+          </div>
+        </div>
+        <div class="pref compact">
+          <label>id <input id="mcpId" placeholder="如 fs" /></label>
+          <label>名字 <input id="mcpName" placeholder="如 文件系统" /></label>
+          <label>命令 <input id="mcpCmd" placeholder="npx" /></label>
+          <label>参数 <input id="mcpArgs" placeholder="-y @modelcontextprotocol/server-filesystem" /></label>
+          <button id="mcpAddBtn" class="switch">安装</button>
+        </div>
+      </div>
+      <div class="pref-card" id="marketHub">
+        <div class="pref">
+          <div class="pref-text">
+            <b>SkillHub · skill 市场</b>
+            <p class="hint">搜 skill，装上后开关启用；启用后它照 SKILL.md 的说法做事</p>
+          </div>
+        </div>
+        <div class="pref compact">
+          <label>搜 <input id="hubSearch" placeholder="如 humanizer" /></label>
+          <button id="hubSearchBtn" class="switch">搜索</button>
+        </div>
+        <div id="hubResults"><p class="hint skill-empty">输入关键词搜索</p></div>
+        <div id="hubList"><p class="hint skill-empty">还没装 skill</p></div>
+      </div>
+    </section>
+  </div>
+  <div class="prefs-page" role="tabpanel" id="page-coding" aria-labelledby="tab-coding" hidden>
     <section class="pref-group" aria-labelledby="gCoding">
       <h3 id="gCoding">编程后端</h3>
       <div class="pref-card">
@@ -569,16 +655,18 @@
   </main>
 
   <aside id="summary" class="state" data-tab="vitals" aria-label="它现在的样子">
+    <div id="stateResize" class="state-resize" role="separator" aria-orientation="vertical" aria-label="拖动调整右栏宽度，双击还原" title="拖动调整右栏宽度，双击还原" tabindex="0"></div>
     <div class="state-h">
       <button type="button" id="closeSummary" class="icon-btn compact-only" aria-label="回到对话" title="回到对话">‹</button>
       <span class="lab">STATE // <b>它的状态</b></span>
       <span class="r"><span class="sq"></span>LIVE</span>
     </div>
     <div class="face-box">
-      <canvas id="face" role="img" aria-label="它的表情"></canvas>
+      <div class="face-screen" id="faceScreen"><canvas id="face" role="img" aria-label="它的表情"></canvas></div>
       <div class="wave-box" title="它的声音：念出来的时候跳，打字回你时轻轻跳"><span class="k">VOICE</span><canvas id="voiceWave" aria-hidden="true"></canvas></div>
       <div id="doing" class="doing-bar" role="status" data-state="idle"><span class="k">ACT</span><i></i><span class="doing-text">醒着 · 等你开口</span></div>
     </div>
+    <div id="faceResize" class="face-resize" role="separator" aria-orientation="horizontal" aria-label="向上拖把脸收小，给下面腾地方；双击还原" title="向上拖：把脸收小，给下面腾地方；双击还原" tabindex="0"></div>
     <div class="state-tabs" role="tablist" aria-label="状态分组">
       <button type="button" role="tab" id="tabVitals" data-state-tab="vitals" aria-selected="true"><span class="en">KERNEL</span><b>内核</b></button>
       <button type="button" role="tab" data-state-tab="mind" aria-selected="false"><span class="en">MIND</span><b>心智</b></button>
@@ -625,6 +713,58 @@
       </section>
     </div>
   </aside>
+
+  <!-- 编程面板：输入框切到「编程」时顶替状态栏；文件树 + 编辑器 + 任务历史 -->
+  <aside id="codingPanel" class="state" hidden aria-label="编程工作区">
+    <div class="cp-resize" id="cpResize" role="separator" aria-orientation="vertical" aria-label="拖动调整宽度，双击还原" tabindex="0"></div>
+    <div class="cp-iconrow" role="toolbar" aria-label="面板工具">
+      <button type="button" id="cpCopyDir" class="cp-icon" title="复制工作区路径" aria-label="复制工作区路径"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="5.2" y="5.2" width="8" height="8" rx="1.4"/><path d="M10.8 5.2V3.6a1.4 1.4 0 0 0-1.4-1.4H3.6a1.4 1.4 0 0 0-1.4 1.4v5.8a1.4 1.4 0 0 0 1.4 1.4H5"/></svg></button>
+      <button type="button" id="cpDensity" class="cp-icon on" title="卡片视图（点一下换成紧凑行）" aria-label="视图密度" aria-pressed="true"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2.6" y="2.6" width="4.6" height="4.6" rx="1"/><rect x="8.8" y="2.6" width="4.6" height="4.6" rx="1"/><rect x="2.6" y="8.8" width="4.6" height="4.6" rx="1"/><rect x="8.8" y="8.8" width="4.6" height="4.6" rx="1"/></svg></button>
+      <button type="button" id="cpFilesBtn" class="cp-icon" title="看项目文件" aria-label="看项目文件" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4.3h4.1l1.3 1.4H14v6.3H2z"/></svg></button>
+      <button type="button" id="cpImportBtn" class="cp-icon" title="导入项目" aria-label="导入项目"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4.3h4.1l1.3 1.4H14v6.3H2z"/><path d="M8 8.2v3.6M6.2 10h3.6"/></svg></button>
+    </div>
+    <div class="cp-head">
+      <div class="cp-title">
+        <b>编程会话历史</b>
+        <small>已索引的编程任务 · 最佳匹配</small>
+      </div>
+      <div class="cp-tools">
+        <button type="button" id="cpProjectChip" class="cp-chip" title="打开编程设置"><svg class="cp-chip-ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="2.4" y="3" width="11.2" height="4.1" rx="1.2"/><rect x="2.4" y="8.9" width="11.2" height="4.1" rx="1.2"/></svg><span class="cp-chip-text">本地 工作区</span></button>
+        <button type="button" id="cpFilter" class="cp-icon" title="筛选：全部" aria-label="筛选"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4.5h11M4.5 8h7M6.5 11.5h3"/></svg></button>
+        <button type="button" id="cpRefresh" class="cp-icon" title="刷新" aria-label="刷新"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8a5 5 0 1 1-1.8-3.9M13 2.6V5h-2.4"/></svg></button>
+      </div>
+    </div>
+    <div class="cp-tabs" role="tablist" aria-label="范围">
+      <button type="button" role="tab" id="cpScopeWorkspace" data-cp-scope="workspace" aria-selected="true">工作区</button>
+      <button type="button" role="tab" id="cpScopeProject" data-cp-scope="project" aria-selected="false">项目</button>
+      <button type="button" role="tab" id="cpScopeAll" data-cp-scope="all" aria-selected="false">全部</button>
+    </div>
+    <div class="cp-banner" id="cpBanner" hidden>
+      <span>还没导入项目</span>
+      <button type="button" id="cpBannerGo">导入项目</button>
+    </div>
+    <div class="cp-search">
+      <svg class="cp-search-ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.2"/><path d="M10.2 10.2 13.5 13.5"/></svg>
+      <input type="search" id="cpSearch" placeholder="搜索任务" aria-label="搜索" autocomplete="off">
+    </div>
+    <div class="cp-status" aria-live="polite">
+      <div class="cp-status-row"><span class="cp-check">✓</span><span id="cpFreshText">任务列表已刷新</span><span class="grow"></span><span id="cpFreshAt">刚刚</span></div>
+      <div class="cp-status-row cp-section-row">
+        <span id="cpSectionTitle">共 0 个任务</span><span class="grow"></span>
+        <span id="cpFilterLabel">全部</span>
+        <button type="button" id="cpCrumb" hidden title="回到上一级"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.5 4 5.5 8l4 4"/></svg><span id="cpCrumbText">项目根</span></button>
+      </div>
+    </div>
+    <div class="cp-body" id="cpBody">
+      <div class="cp-pane" id="cpTasksPane" role="tabpanel" aria-label="任务">
+        <div class="cp-list" id="cpTaskList"><p class="hint cp-empty">还没有提过编程任务。在下面输入框写清要做什么，切到「编程」发出去。</p></div>
+      </div>
+      <div class="cp-pane" id="cpFilesPane" role="tabpanel" aria-label="文件" hidden>
+        <div class="cp-list cp-files" id="cpFileList"></div>
+      </div>
+    </div>
+  </aside>
+
   <aside id="inspector" class="state" hidden aria-label="选中的神经元">
     <div class="state-h">
       <span class="lab" id="inspectorLab">NEURON // <b>神经元</b></span>
@@ -670,6 +810,25 @@
     <li>一问一答会被它当作当时经历过的事记住，按当时的时间算，旧的照样会淡</li>
   </ul>
   <div class="row"><a class="qbtn button" id="importSample" download="聊天记录示例.json">下载示例</a><span class="grow"></span><button type="button" id="closeImportHelp">知道了</button></div>
+</dialog>
+<dialog id="cpImport" aria-labelledby="cpImportTitle">
+  <div class="pnl-h dlg-h"><span class="code">PRJ-08</span><h2 id="cpImportTitle" class="t"><span class="en">IMPORT</span>/ 导入项目</h2></div>
+  <div class="cp-imp-tabs" role="tablist" aria-label="导入方式">
+    <button type="button" role="tab" data-cp-imp="dir" aria-selected="true">本地目录</button>
+    <button type="button" role="tab" data-cp-imp="clone" aria-selected="false">克隆仓库</button>
+  </div>
+  <div class="cp-imp-pane" data-cp-imp-pane="dir">
+    <p class="hint">已经在这台电脑上的项目文件夹，填路径就行；编程面板会在这个目录里列文件、跑工单。</p>
+    <label>项目目录<input id="cpImpDir" placeholder="G:\project\my-app" autocomplete="off" spellcheck="false"></label>
+    <p class="cp-imp-msg" id="cpImpDirMsg"></p>
+  </div>
+  <div class="cp-imp-pane" data-cp-imp-pane="clone" hidden>
+    <p class="hint">贴 GitHub / GitLab / 任意 Git 地址，先克隆到这台电脑，再当工作区。</p>
+    <label>仓库地址<input id="cpImpUrl" placeholder="https://github.com/用户/仓库.git" autocomplete="off" spellcheck="false"></label>
+    <label>克隆到<input id="cpImpParent" placeholder="G:\project" autocomplete="off" spellcheck="false"></label>
+    <p class="cp-imp-msg" id="cpImpCloneMsg"></p>
+  </div>
+  <div class="row cp-imp-foot"><span class="grow"></span><button type="button" id="cpImpClose" class="qbtn">关闭</button><button type="button" id="cpImpDirGo">导入</button><button type="button" id="cpImpCloneGo" hidden>克隆并导入</button></div>
 </dialog>
 <dialog id="viewer" aria-label="看大图">
   <div class="pnl-h dlg-h"><span class="code">IMG-07</span><h2 class="t"><span class="en">VIEWER</span>/ 看大图</h2></div>

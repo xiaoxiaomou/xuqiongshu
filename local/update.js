@@ -12,6 +12,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const zlib = require('node:zlib');
 const crypto = require('node:crypto');
+const { spawn } = require('node:child_process');
 const http = require('node:http');
 const https = require('node:https');
 
@@ -132,6 +133,7 @@ function downloadUrl(rawUrl, mirror = process.env.GITHUB_MIRROR) {
 
 /** GET 一个 https 地址（支持 HTTPS_PROXY、跟着跳转走），拿回整个内容 */
 async function get(url, { json = false, max = 200 * 1024 * 1024, hops = 5, timeout = json ? 45000 : 120000, onProgress = null } = {}) {
+  let triedSystemCa = false;
   const u = new URL(url);
   if (u.protocol !== 'https:') throw new Error('只走 https');
   const proxy = proxyFor(u);
@@ -143,6 +145,8 @@ async function get(url, { json = false, max = 200 * 1024 * 1024, hops = 5, timeo
       path: `${u.pathname}${u.search}`,
       headers: { 'user-agent': UA, accept: json ? 'application/vnd.github+json' : '*/*' },
       timeout,
+      // 证书池走启动参数：start.js spawn server.js 时带 --use-system-ca，
+      // 这里不要显式传 ca（传了会顶掉系统池，本机证书链不完整时照样报错）
     };
     if (tunnelSocket) {
       opts.socket = tunnelSocket;
@@ -182,6 +186,50 @@ async function get(url, { json = false, max = 200 * 1024 * 1024, hops = 5, timeo
     req.on('timeout', () => req.destroy(new Error('连 GitHub 超时了，检查一下网络或代理')));
     req.on('error', (err) => {
       if (tunnelSocket && !tunnelSocket.destroyed) tunnelSocket.destroy();
+      // Node 24 默认用内置 CA 池；本机根证书链不完整时（代理/杀软装的中间证书），
+      // 报 "unable to verify the first certificate"。NODE_USE_SYSTEM_CA=1 环境变量让 Node 用系统 CA 池重试
+      const tlsErr = /unable to verify the first certificate/i.test(String(err.message || ''));
+      if (tlsErr && !triedSystemCa) {
+        triedSystemCa = true;
+        const script = `
+          const https = require('node:https');
+          const MAX = ${max}, ISJSON = ${json}, HOPS = ${hops}, TIMEOUT = ${timeout};
+          const UA_ = ${JSON.stringify(UA)}, ACCEPT_ = ${JSON.stringify(json ? 'application/vnd.github+json' : '*/*')};
+          const ORIGIN = ${JSON.stringify(url)};
+          function once(rawUrl, hopsLeft) {
+            return new Promise((resolve, reject) => {
+              const u = new URL(rawUrl);
+              const req = https.get({ hostname: u.hostname, port: u.port || 443, path: \`\${u.pathname}\${u.search}\`, headers: { 'user-agent': UA_, accept: ACCEPT_ }, timeout: TIMEOUT }, (res) => {
+                if ([301,302,303,307,308].includes(res.statusCode) && res.headers.location && hopsLeft > 0) { res.resume(); resolve(once(new URL(res.headers.location, rawUrl).href, hopsLeft - 1)); return; }
+                if (res.statusCode !== 200) { res.resume(); reject(new Error('GitHub 返回 ' + res.statusCode)); return; }
+                const chunks = []; let size = 0; let lastReport = 0;
+                res.on('data', (c) => { size += c.length; if (size > MAX) { req.destroy(new Error('文件太大')); return; } chunks.push(c); if (Date.now() - lastReport >= 250) { lastReport = Date.now(); process.send({ progress: { loaded: size, total: Number(res.headers['content-length']) || 0 } }); } });
+                res.on('end', () => resolve(Buffer.concat(chunks)));
+                res.on('error', reject);
+              });
+              req.on('timeout', () => req.destroy(new Error('连 GitHub 超时了，检查一下网络或代理')));
+              req.on('error', reject);
+            });
+          }
+          once(ORIGIN, HOPS).then((buf) => {
+            if (!ISJSON) { process.send({ ok: true, buf: buf.toString('base64') }); return; }
+            try { process.send({ ok: true, v: JSON.parse(buf.toString('utf8')) }); }
+            catch { process.send({ ok: false, err: 'GitHub 返回的不是 JSON' }); }
+          }).catch((e) => process.send({ ok: false, err: e.message }));
+        `;
+        const child = spawn(process.execPath, ['--use-system-ca', '-e', script], { stdio: ['ignore', 'ignore', 'ignore', 'ipc'] });
+        let settled = false;
+        const finish = (fn, arg) => { if (!settled) { settled = true; fn(arg); } };
+        child.on('message', (m) => {
+          if (!m) return;
+          if (m.progress) { if (onProgress) onProgress(m.progress); return; }
+          if (m.ok) return finish(resolve, m.buf ? Buffer.from(m.buf, 'base64') : m.v);
+          finish(reject, new Error(m.err || '用系统 CA 重试也失败了'));
+        });
+        child.on('error', () => finish(reject, err));
+        child.on('exit', () => { setTimeout(() => { if (!settled) finish(reject, new Error('用系统 CA 重试也失败了（子进程退出）')); }, 150); });
+        return;
+      }
       const netErr = ['ENOTFOUND', 'EAI_AGAIN', 'ECONNREFUSED', 'ECONNRESET', 'ETIMEDOUT'].includes(err.code);
       reject(netErr ? new Error('连不上 GitHub，检查一下网络或配置 HTTPS_PROXY') : err);
     });

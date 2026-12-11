@@ -8,7 +8,6 @@ const PRESETS = [
   ['通义千问', 'openai', 'https://dashscope.aliyuncs.com/compatible-mode/v1'],
   ['Kimi', 'openai', 'https://api.moonshot.cn/v1'],
   ['智谱 GLM', 'openai', 'https://open.bigmodel.cn/api/paas/v4'],
-  ['天翼星辰 TeleAI', 'openai', 'https://api-maas.teleai.com.cn/v1', 'TeleChat3-438B-A24B'],
   ['Gemini', 'openai', 'https://generativelanguage.googleapis.com/v1beta/openai'],
   ['OpenRouter', 'openai', 'https://openrouter.ai/api/v1'],
   ['Ollama（本地）', 'openai', 'http://localhost:11434/v1'],
@@ -17,8 +16,18 @@ const PRESETS = [
 const KNOWN_MODELS = {
   // DeepSeek 2026-07-24 起停用了 deepseek-chat / deepseek-reasoner；现在是 Flash（日常）和 V4 Pro（更强）
   'https://api.deepseek.com/v1': ['deepseek-flash', 'deepseek-v4-pro'],
-  'https://api-maas.teleai.com.cn/v1': ['TeleChat3-438B-A24B', 'Xing4.1-Preview', 'Xing4.0-29B-A4B', 'Xing4.0-29B-Intent'],
   'https://api.anthropic.com': ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5'],
+  // 天翼 teleai（Xing-Video2.1 是视频生成模型，不能聊天，不列入）
+  'https://api-maas.teleai.com.cn/v1': ['telechat3-438b-a24b', 'xing4.1-preview', 'xing-vl2.0', 'xing4.0-29b-a4b', 'xing4.0-29b-intent'],
+};
+
+// 2026-12-09 实测延迟（真实长度 prompt，各 4 次取中位数）：telechat3 358ms｜preview 5.8s｜vl2.0 6.1s｜29b-a4b 24s｜29b-intent 26s
+const MODEL_SPEED_NOTES = {
+  'telechat3-438b-a24b': '快',
+  'xing4.1-preview': '中',
+  'xing-vl2.0': '中',
+  'xing4.0-29b-a4b': '慢',
+  'xing4.0-29b-intent': '慢',
 };
 const CUSTOM = 1;
 const MANUAL = '__manual__';
@@ -54,7 +63,7 @@ function publish(next) {
 
 function setModelOptions(models, current) {
   const list = current && !models.includes(current) ? [current, ...models] : models;
-  $('modelSelect').replaceChildren(...list.map((model) => new Option(model, model)), new Option('手动输入…', MANUAL));
+  $('modelSelect').replaceChildren(...list.map((model) => new Option(MODEL_SPEED_NOTES[model] ? `${model}（${MODEL_SPEED_NOTES[model]}）` : model, model)), new Option('手动输入…', MANUAL));
   $('modelSelect').value = current || (list.length ? list[0] : MANUAL);
   $('modelSelect').onchange();
 }

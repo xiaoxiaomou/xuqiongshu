@@ -22,7 +22,9 @@ const SKILLS = [
   { id: 'practice', name: '刻意练习', desc: '自己挑想记牢的事来练', tools: ['practice'] },
   { id: 'foresee', name: '预料自己', desc: '对自己下判断，到时间对一遍', tools: ['foresee'] },
   { id: 'reachOut', name: '主动找你说话', desc: '没人说话时主动发一句', tools: ['say'] },
-  { id: 'coding', name: '编程', desc: '把写清楚的任务派给本机的编码后端（设置里选 Claude Code / pi / Codex）去读代码、改文件、跑测试', tools: ['coding'] },
+  { id: 'selfGrowth', name: '自我成长', desc: '每天睡前自己复盘一遍：翻做法库，合并重复的、改过时的、删没用的；今天做成或做砸的一类事值得记下来', tools: ['schedule'] },
+  { id: 'computer', name: '操作电脑', desc: '看你的屏幕，用鼠标键盘替你操作电脑（Computer Use）；打开后只在对话时可用', tools: ['computer_use', 'computer_act'], local: true, defaultOff: true },
+  // 编程不是 skill 开关：它是聊天框的模式（切到编程模式直接发工单），没有对应的工具可开可关，不列在这里
 ];
 
 let off = new Set(); // 关掉的 skill id

@@ -1,5 +1,5 @@
 {
-  "id": "2.3.38-47aae8ed10d43bbe88a2",
+  "id": "2.3.38-46d557d7b8b89b5919c6",
   "paths": [
     "/api-settings.js",
     "/app.js",
@@ -133,6 +133,7 @@
     "/mic.js",
     "/neuron.js",
     "/pages.js",
+    "/pane-split.js",
     "/prefs-panels.js",
     "/sessions.js",
     "/sfx.js",

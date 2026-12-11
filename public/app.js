@@ -19,4 +19,5 @@ if (!phone && choice === null && !mobile) {
   } catch { /* 后端暂时未就绪时按完整模式启动 */ }
 }
 document.documentElement.dataset.performanceMode = performanceMode ? 'on' : 'off';
-await import('/assets/2.3.38-47aae8ed10d43bbe88a2/brain.js');
+await import('/assets/2.3.38-46d557d7b8b89b5919c6/pane-split.js');
+await import('/assets/2.3.38-46d557d7b8b89b5919c6/brain.js');

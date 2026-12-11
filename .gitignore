@@ -10,6 +10,9 @@ tools/embed/models/
 tools/vision/
 tools/sherpa-onnx/
 
+# SkillHub 装下来的 skill（下载内容，别提交）
+skills/
+
 # 系统文件
 .DS_Store
 Thumbs.db

@@ -241,7 +241,11 @@ class PartStore {
 
   /** 存一份。连着存很多次只存最新的那份；返回的 promise 在手上这一轮存完时结束。 */
   save(value) {
-    this.pending = value && typeof value.toJSON === 'function' ? value.toJSON() : structuredClone(value);
+    // 先把 toJSON() 的结果整个拷一份：它交出来的常常是内部对象的引用，存盘又是异步的，
+    // 写库前这些对象还会被改，块的内容就和按它算出来的 id 对不上（下次启动校验不过）。
+    const snap = value && typeof value.toJSON === 'function' ? value.toJSON() : value;
+    try { this.pending = structuredClone(snap); }
+    catch { this.pending = JSON.parse(JSON.stringify(snap)); } // 带函数之类拷不了：按 JSON 存得下的部分存
     return this._kick();
   }
 

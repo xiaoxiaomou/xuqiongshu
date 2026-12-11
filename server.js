@@ -6,18 +6,17 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const crypto = require('crypto');
-const { exec } = require('child_process');
+const { exec, execFile } = require('child_process');
 const { readJson, sendStatic } = require('./src/http-io');
 const { readAssetUrls } = require('./src/asset-urls');
 const { Memory, RULES: MEMORY_RULES } = require('./src/memory');
 const { structuredJSON } = require('./src/export');
-const { runTurn, runErrand, splitReply, setSelfcode, setEmbedder, setFiles, setMade, setSchedule, setTianqiong, setCoding, TOOLS } = require('./src/agent');
+const { runTurn, runErrand, splitReply, setSelfcode, setEmbedder, setFiles, setMade, setSchedule, setTianqiong, setCoding, setComputer, TOOLS } = require('./src/agent');
 const { createMade } = require('./src/made');
 const { createSchedule } = require('./src/schedule');
 const { createTianqiong } = require('./src/tianqiong');
 const { createFiles } = require('./src/files');
 const { createSelfcode, nodeTests } = require('./src/selfcode');
-const { createCoding } = require('./src/coding');
 const { createEmbedder } = require('./src/embed');
 const { createWorld } = require('./src/inworld');
 const { complete, listModels, onUsage, setWorld } = require('./src/llm');
@@ -81,7 +80,7 @@ const FILES = {
   memory: 'memory', config: 'config', ownConfig: 'ownConfig', modelConfig: 'model-config', history: 'history',
   archive: 'history-archive', stream: 'stream', usage: 'usage', embeddings: 'embeddings', skills: 'skills',
   prompt: 'prompt', body: 'body', ui: 'ui', methods: 'methods', proposals: 'selfcode-proposals', streamReset: 'stream-reset', archiveReset: 'archive-reset',
-  zone: 'zone', channels: 'channels', schedule: 'schedule', tianqiong: 'tianqiong',
+  zone: 'zone', channels: 'channels', schedule: 'schedule', tianqiong: 'tianqiong', market: 'market',
 };
 fs.mkdirSync(DATA, { recursive: true });
 onUsage((row) => {
@@ -92,8 +91,10 @@ const voicepack = createVoicepack({ root: process.env.MEMORY_VOICES_ROOT || DATA
 sound.setPack(voicepack);
 voicepack.loadEdge(); // 先把 Edge 的声音列好，它挑的时候才认得
 const selfcode = createSelfcode({ root: __dirname, data: DATA, runTests: nodeTests(__dirname), initialProposals: load(FILES.proposals, []), saveProposals: (value) => store(FILES.proposals, value) });
-const coding = createCoding({ root: __dirname, data: DATA, onEvent: broadcast, complete, cfgOf: () => config });
 setSelfcode(selfcode);
+// 编程后端：聊天框切到「编程」时发的消息直接当工单提给它（提案制，用户点同意才派给编码 CLI 跑）
+const { createCoding } = require('./src/coding');
+const coding = createCoding({ root: __dirname, data: DATA, onEvent: broadcast, complete, cfgOf: () => config });
 setCoding(coding);
 // 用户所在的时区：浏览器打开时告诉过的，按那边的钟算几点、今天昨天；没告诉过用服务器的
 const zone = require('./src/zone');
@@ -109,6 +110,8 @@ setMade(made);
 // 定好的事：到点了叫它起来做
 const scheduler = createSchedule({ items: load(FILES.schedule, []), saved: (items) => store(FILES.schedule, items) });
 setSchedule(scheduler);
+// 操作电脑（Computer Use）：pyautogui 在本机，截图存进图库，前端能看到
+setComputer(require('./src/computer'));
 // 天穹世界（world.xuqiongshu.com）原生「走一步」接入：每个它各自存自己的密钥（按环境加密）
 const savedTq = load(FILES.tianqiong, {});
 const openTqKey = (value) => (typeof value === 'string' ? value : '');
@@ -124,6 +127,8 @@ setTianqiong(tianqiong);
 const skills = require('./src/skills');
 const serverHas = []; // 这台服务器有的条件
 skills.setup({ off: (load(FILES.skills, {}).off) || [], on: (load(FILES.skills, {}).on) || [], has: serverHas, probe: { paint: () => paintReady(), tianqiong: () => tianqiong.isReady() } });
+const market = require('./src/market');
+market.setup({ skills, saved: (v) => store(FILES.market, v), initial: load(FILES.market, {}) });
 extra.set(load(FILES.prompt, {}).text);
 // 它自己总结的做法：存在数据库里
 const methods = require('./src/methods');
@@ -940,32 +945,6 @@ const routes = {
     await store(FILES.skills, skills.set(String(body.id || ''), !!body.on));
     return { skills: skills.list() };
   },
-  'GET /api/boot': () => ({ boot: BOOT }),
-  // 设置里给用户挑声音：固定的 5 个女声、5 个男声（见 voicepack.js）
-  'GET /api/voice/options': async () => ({ chosen: memory.sound.chosen, local: [], edge: await voicepack.loadEdge() }),
-  async 'POST /api/voice/choose'(body) {
-    const s = body.sound || {};
-    let voice;
-    if (String(s.name || '').startsWith('edge:')) {
-      const e = (await voicepack.loadEdge()).find((x) => x.name === s.name);
-      if (!e) throw Object.assign(new Error('没有这个声音（Edge 要联网，也要装 edge-tts）'), { status: 400 });
-      voice = { engine: 'edge', name: e.name, lang: e.lang, speaker: `${e.short.replace(/^[a-z]{2}-[A-Z]{2}-/, '').replace(/Neural$/, '')} · ${e.gender}`, rate: 1, pitch: 1 };
-    } else if (String(s.name || '').startsWith('local:')) {
-      const v = voicepack.local().find((x) => x.name === s.name && x.works !== false);
-      if (!v) throw Object.assign(new Error('没有这个声音'), { status: 400 });
-      const sid = Math.max(0, Math.min(v.speakers.length - 1, Math.floor(+s.sid || 0)));
-      const who = v.speakers[sid];
-      voice = { engine: 'local', name: v.name, lang: /zh|multi/.test(v.name) ? 'zh' : '多语', sid, speaker: who.label, rate: 1, pitch: 1 };
-    } else {
-      if (!s.name) throw Object.assign(new Error('没选声音'), { status: 400 });
-      voice = { name: String(s.name).slice(0, 120), lang: String(s.lang || '').slice(0, 20), rate: 1, pitch: 1 };
-    }
-    const chosen = memory.chooseSound({ ...voice, by: 'user' });
-    memory.record('changed', `用户给你换了声音：${voice.speaker ? `${voice.speaker}（${voice.name.replace(/^local:/, '')}）` : voice.name}，你说的话从现在起用它念出来`);
-    commit();
-    broadcast({ type: 'sound', sound: chosen });
-    return chosen;
-  },
   // 聊天框切到「编程」时发的消息：直接当工单提给编程后端（提案制，用户点同意才跑）
   async 'POST /api/coding/task'(body) {
     const task = String(body.message || '').trim();
@@ -992,6 +971,38 @@ const routes = {
     broadcast({ type: 'coding-config', ...r });
     return r;
   },
+  // 导入项目：把一个 Git 仓库克隆到本机，再绑成编程工作区（本地已有目录走 /api/coding/dir）
+  async 'POST /api/coding/clone'(body) {
+    const url = String(body.url || '').trim();
+    if (!/^(?:https?:\/\/|ssh:\/\/|git:\/\/|git@)[^\s]+$/i.test(url)) {
+      throw Object.assign(new Error('仓库地址要像 https://github.com/用户/仓库.git 或 git@github.com:用户/仓库.git'), { status: 400 });
+    }
+    const name = (url.replace(/[?#].*$/, '').replace(/\.git$/i, '').split(/[\\/:]+/).filter(Boolean).pop() || '')
+      .replace(/[<>:"|?*\s]/g, '');
+    if (!name) throw Object.assign(new Error('从这个地址看不出项目名，换个地址，或者先自己克隆再在「本地目录」里导入'), { status: 400 });
+    const parent = path.resolve(String(body.parent || '').trim()
+      || (coding.projectsDir ? path.dirname(coding.projectsDir) : path.join(os.homedir(), 'Projects')));
+    const target = path.join(parent, name);
+    let taken = false;
+    try { taken = fs.existsSync(target) && fs.readdirSync(target).length > 0; } catch { taken = true; }
+    if (taken) throw Object.assign(new Error(`这里已经有个不空的目录了：${target}`), { status: 409 });
+    await fs.promises.mkdir(parent, { recursive: true });
+    await new Promise((resolve, reject) => {
+      execFile('git', ['clone', '--depth', '1', '--', url, target], { timeout: 5 * 60 * 1000, windowsHide: true, maxBuffer: 2 * 1024 * 1024 }, (err, stdout, stderr) => {
+        if (!err) return resolve();
+        if (err.code === 'ENOENT') {
+          return reject(Object.assign(new Error('这台电脑上没找到 git，先装 Git 再试'), { status: 400 }));
+        }
+        const tail = String(stderr || err.message || '').trim().split('\n').filter(Boolean).slice(-3).join('\n');
+        reject(Object.assign(new Error(`克隆失败：${tail}`), { status: 400 }));
+      });
+    });
+    const r = coding.setDir(target);
+    memory.record('did', `克隆并导入了编程项目：${target}`);
+    commit();
+    broadcast({ type: 'coding-config', ...r });
+    return { ...r, name, project: coding.project() };
+  },
   async 'POST /api/coding/approve'(body) {
     const id = String(body.id || '');
     if (running) throw Object.assign(new Error('它正在说话，等这一轮说完再批'), { status: 409 });
@@ -1007,6 +1018,80 @@ const routes = {
     commit();
     broadcast({ type: 'coding-proposal', proposal: p });
     return p;
+  },
+  // 编程面板：工单所属项目（供「项目」筛选）、文件树、只读打开文件
+  'GET /api/coding/project': () => ({ project: coding.project() }),
+  'GET /api/coding/files': (body, req) => {
+    const rel = new URL(req.url, 'http://localhost').searchParams.get('path') || '';
+    return coding.files(rel);
+  },
+  'GET /api/coding/file': (body, req) => {
+    const rel = new URL(req.url, 'http://localhost').searchParams.get('path') || '';
+    return coding.readFile(rel);
+  },
+  async 'POST /api/coding/file'(body) {
+    const r = coding.writeFile(String(body.path || ''), String(body.text ?? ''), body.mtime, body.eol);
+    memory.record('did', `在编程面板里存了 ${r.path}`);
+    commit();
+    return r;
+  },
+  'GET /api/market': () => ({ packs: market.packPacks(), mcps: market.mcpList(), hub: market.hubList() }),
+  async 'POST /api/market/pack'(body) {
+    const r = await market.setPack(String(body.id || ''), !!body.on);
+    return { packs: market.packPacks() };
+  },
+  async 'POST /api/market/mcp'(body) {
+    const action = String(body.action || '');
+    if (action === 'add') return await market.addMcp(body);
+    if (action === 'set') return await market.setMcp(String(body.id || ''), !!body.on);
+    if (action === 'remove') return await market.removeMcp(String(body.id || ''));
+    throw Object.assign(new Error('action 要 add / set / remove'), { status: 400 });
+  },
+  'GET /api/market/hub': () => ({ hub: market.hubList() }),
+  async 'GET /api/market/hub/rankings'(body, req) {
+    const type = new URL(req.url, 'http://localhost').searchParams.get('type') || 'hot';
+    return { hub: await market.hubRankings(type) };
+  },
+  'GET /api/market/mcp/catalog': () => ({ mcps: market.mcpCatalog() }),
+  async 'POST /api/market/hub/search'(body) {
+    const results = await market.searchHub(String(body.q || ''));
+    return { hub: { results, installed: market.hubList() } };
+  },
+  async 'POST /api/market/hub/install'(body) {
+    return await market.installHub(String(body.slug || ''));
+  },
+  async 'POST /api/market/hub/set'(body) {
+    return await market.setHub(String(body.id || ''), !!body.on);
+  },
+  async 'POST /api/market/hub/remove'(body) {
+    return await market.removeHub(String(body.id || ''));
+  },
+  'GET /api/boot': () => ({ boot: BOOT }),
+  // 设置里给用户挑声音：固定的 5 个女声、5 个男声（见 voicepack.js）
+  'GET /api/voice/options': async () => ({ chosen: memory.sound.chosen, local: [], edge: await voicepack.loadEdge() }),
+  async 'POST /api/voice/choose'(body) {
+    const s = body.sound || {};
+    const rate = sound.clamp(s.rate, sound.SOUND.rate, 1); // 语速 0.5~2，脏数据按 1 倍
+    let voice;
+    if (String(s.name || '').startsWith('edge:')) {
+      const e = (await voicepack.loadEdge()).find((x) => x.name === s.name);
+      if (!e) throw Object.assign(new Error('没有这个声音（Edge 要联网，也要装 edge-tts）'), { status: 400 });
+      voice = { engine: 'edge', name: e.name, lang: e.lang, speaker: `${e.short.replace(/^[a-z]{2}-[A-Z]{2}-/, '').replace(/Neural$/, '')} · ${e.gender}`, rate, pitch: 1 };
+    } else if (String(s.name || '').startsWith('local:')) {
+      const v = voicepack.local().find((x) => x.name === s.name && x.works !== false);
+      if (!v) throw Object.assign(new Error('没有这个声音'), { status: 400 });
+      const sid = Math.max(0, Math.min(v.speakers.length - 1, Math.floor(+s.sid || 0)));
+      const who = v.speakers[sid];
+      voice = { engine: 'local', name: v.name, lang: /zh|multi/.test(v.name) ? 'zh' : '多语', sid, speaker: who.label, rate, pitch: 1 };
+    } else {
+      if (!s.name) throw Object.assign(new Error('没选声音'), { status: 400 });
+      voice = { name: String(s.name).slice(0, 120), lang: String(s.lang || '').slice(0, 20), rate, pitch: 1 };
+    }
+    const chosen = memory.chooseSound({ ...voice, by: 'user' });
+    memory.record('changed', `用户给你换了声音：${voice.speaker ? `${voice.speaker}（${voice.name.replace(/^local:/, '')}）` : voice.name}，你说的话从现在起用它念出来`);
+    commit();
+    broadcast({ type: 'sound', sound: chosen });
+    return chosen;
   },
   'GET /api/proposals': () => selfcode.list('pending').concat(selfcode.list('testing')),
   async 'POST /api/proposals/decide'(body) {
